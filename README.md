@@ -4,7 +4,7 @@ An analytical study of customer intelligence for cross-selling, using two years 
 
 **Everything is written in pure Python (standard library only).** There are no pip installs, paid tools or third-party APIs. Every algorithm (K-means, Apriori, regression, statistical tests, charts, Excel reader) is coded from scratch, so each line can be explained.
 
-- **Live dashboard:** `https://<username>.github.io/retail-customer-intelligence/`
+- **Live dashboard:** `https://amit-juwatkar.github.io/Customer-Intelligence/`
 - **Data:** [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) (CC BY 4.0)
 
 ---
@@ -69,14 +69,14 @@ All parameters are in `config.py`, including number of segments, support and con
 2. In `config.py`, set `AUTHOR` and `GITHUB_URL`, then run `python run_all.py --from 8`.
 3. Push the project to GitHub (see below).
 4. On GitHub, go to **Settings → Pages**, choose branch `main` and folder `/docs`, then click **Save**.
-5. After 1–2 minutes the dashboard is live at `https://<username>.github.io/retail-customer-intelligence/`.
+5. After 1–2 minutes the dashboard is live at `https://amit-juwatkar.github.io/Customer-Intelligence/`.
 
 ```
 git init
 git add .
 git commit -m "Retail customer intelligence project"
 git branch -M main
-git remote add origin https://github.com/<username>/retail-customer-intelligence.git
+git remote add origin https://github.com/amit-juwatkar/Customer-Intelligence.git
 git push -u origin main
 ```
 
@@ -108,6 +108,6 @@ The data comes from a single UK retailer, and many of its customers are wholesal
 
 ## Author
 
-Your Name · MBA (Artificial Intelligence & Machine Learning) · Dr. D. Y. Patil Vidyapeeth, Centre for Online Learning, Pune
+Amit Juwatkar · MBA (Artificial Intelligence & Machine Learning) · Dr. D. Y. Patil Vidyapeeth, Centre for Online Learning, Pune
 
 Data: Chen, D. (2019). Online Retail II. UCI Machine Learning Repository.

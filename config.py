@@ -9,9 +9,9 @@ import os
 # --------------------------------------------------------------- project
 PROJECT_TITLE = ("From Transactions to Strategy: An Analytical Study of "
                  "Customer Intelligence for Cross-Selling in Online Retail")
-AUTHOR = "Your Name"                      # shown in the dashboard footer
+AUTHOR = "Amit Juwatkar"                  # shown in the dashboard footer
 INSTITUTE = "Dr. D. Y. Patil Vidyapeeth, Centre for Online Learning, Pune"
-GITHUB_URL = "https://github.com/<username>/retail-customer-intelligence"
+GITHUB_URL = "https://github.com/amit-juwatkar/Customer-Intelligence"
 DATA_URL = "https://archive.ics.uci.edu/dataset/502/online+retail+ii"
 
 # ----------------------------------------------------------------- paths
