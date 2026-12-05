@@ -1,0 +1,9 @@
+{
+  "baskets": 36594,
+  "median_basket_size": 15,
+  "frequent_itemsets": 873,
+  "rules": 525,
+  "min_support": 0.01,
+  "min_confidence": 0.3,
+  "min_lift": 1.5
+}

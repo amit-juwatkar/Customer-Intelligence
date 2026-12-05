@@ -1,0 +1,13 @@
+feature (standardised),coefficient
+intercept,912.0845
+recency_days,25.5438
+frequency,-649.1499
+monetary,4303.0997
+avg_order_value,-189.0711
+tenure_days,-192.1577
+distinct_products,40.3269
+orders_last_90d,484.285
+spend_last_90d,6.1889
+orders_last_180d,-38.9605
+spend_last_180d,1365.0991
+spend_rate_6m,-718.3198

@@ -1,0 +1,9 @@
+step,rows,share_of_rows_read
+Rows read,1067371,100.00%
+Removed: cancelled invoices,19494,1.83%
+Removed: missing customer ID,242257,22.70%
+Removed: zero or negative quantity,0,0.00%
+Removed: zero or negative price,71,0.01%
+Removed: non-product codes,2917,0.27%
+Removed: duplicate rows,26055,2.44%
+Rows kept,776577,72.76%

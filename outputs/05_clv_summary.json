@@ -1,0 +1,14 @@
+{
+  "cutoff_date": "2011-06-10",
+  "train_customers": 3461,
+  "test_customers": 1483,
+  "r2_model": 0.6235,
+  "r2_baseline": 0.4734,
+  "mae_model": 667.46,
+  "mae_baseline": 644.31,
+  "total_predicted_spend": 6695790.88,
+  "high_tier_share_of_predicted": 0.7928,
+  "avg_historical_clv": 648.74,
+  "profit_margin": 0.1,
+  "lifespan_years": 3
+}

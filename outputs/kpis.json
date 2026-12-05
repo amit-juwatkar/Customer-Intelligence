@@ -1,0 +1,16 @@
+{
+  "period_start": "2009-12-01",
+  "period_end": "2011-12-09",
+  "transaction_lines": 776577,
+  "revenue": 17068567.97,
+  "orders": 36594,
+  "customers": 5852,
+  "products": 4619,
+  "countries": 41,
+  "avg_order_value": 466.43,
+  "orders_per_customer": 6.25,
+  "top_country": "United Kingdom",
+  "top_country_share": 0.8371,
+  "peak_month": "2010-11",
+  "peak_month_revenue": 1155978.39
+}

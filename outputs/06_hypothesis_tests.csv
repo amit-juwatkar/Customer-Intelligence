@@ -1,0 +1,5 @@
+hypothesis,statement,test,result,p_value,decision,interpretation
+H1,Average customer spending differs significantly across customer segments.,One-way ANOVA on log(spend),"F(3, 5848) = 4577.84; eta-squared = 0.701",< 0.0001,Supported (H0 rejected),Segments explain 70% of the variation in customer spending.
+H2,Purchase frequency is positively related to customer value (future spend).,"Pearson correlation (one-sided), log scale","r = 0.535; t(4942) = 44.55; n = 4,944",< 0.0001,Supported (H0 rejected),Customers who bought more often in the past spend more in the following period.
+H3,The top 20% of customers contribute at least 70% of total revenue.,"Pareto analysis with bootstrap (1,000 resamples)",Top-20% share = 77.2%; 95% lower bound = 74.8%,-,Supported,The top fifth of customers generate 77% of revenue.
+H4,Certain product pairs are purchased together more often than expected by chance.,"Chi-square test of independence (2x2) per product pair, Bonferroni-corrected",216 of 216 pairs significant (threshold p < 0.00023),< 0.0001,Supported (H0 rejected),216 product pairs show a genuine buying association.

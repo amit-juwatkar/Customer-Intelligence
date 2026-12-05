@@ -1,0 +1,4 @@
+metric,regression_model,baseline_last_period
+R-squared,0.6235,0.4734
+Mean absolute error (GBP),667.4606,644.3124
+Root mean squared error (GBP),3163.4235,3741.0474
