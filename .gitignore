@@ -1,11 +1,15 @@
-# dataset (download from UCI; see README)
+# raw and cleaned data (download the dataset yourself; see README)
 data/*.xlsx
 data/*.csv
+data/*.csv.gz
 
-# Python cache
+# Python
 __pycache__/
 *.pyc
+.venv/
+venv/
 
-# editor files
+# editors and OS
 .vscode/
 .DS_Store
+Thumbs.db

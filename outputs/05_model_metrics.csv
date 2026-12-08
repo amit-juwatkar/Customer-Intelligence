@@ -1,4 +1,5 @@
-metric,regression_model,baseline_last_period
-R-squared,0.6235,0.4734
-Mean absolute error (GBP),667.4606,644.3124
-Root mean squared error (GBP),3163.4235,3741.0474
+model,r2,mae,rmse,selected
+Linear regression,0.2381,779.1932,4731.6729,False
+Random forest,0.0926,803.8978,5163.6184,False
+Gradient boosting,0.2407,697.1853,4723.4823,True
+Baseline (last 6 months),0.238,683.1603,4731.9718,False

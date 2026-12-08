@@ -1,189 +1,154 @@
-"""
-Step 5 - Customer lifetime value (Objectives 9 and 10).
+"""Step 5 - Historical CLV and machine-learning prediction of 6-month spend (Objectives 9 and 10).
 
-Part A, historical CLV for every customer:
-    CLV = average order value x purchases per year x expected lifespan x profit margin
-
-Part B, predicting future spend:
-    The data is split in time. Customer behaviour before the cut-off date
-    (features) is used to predict each customer's spend in the following
-    PREDICTION_MONTHS months (target). A linear regression is trained on 70% of
-    customers and tested on the other 30%, and compared with a simple baseline
-    ("next 6 months = last 6 months"). The final model then scores every
-    customer using all available history.
+Time-based design: behaviour up to a cut-off date (six months before the end of the
+data) is used to predict each customer's actual spend in the following six months.
+Three scikit-learn models are compared with a naive baseline on held-out customers.
 """
-import random
-from collections import defaultdict
-from datetime import timedelta
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 import config
-from retail import charts, utils
-from retail.regression import LinearRegression, mae, r_squared, rmse
-from retail.stats import mean, quantile
+from retail.utils import COLOURS, _style, bar_chart, load_clean, save_chart, save_csv, save_json
 
-FEATURES = ["recency_days", "frequency", "monetary", "avg_order_value", "tenure_days",
-            "distinct_products", "orders_last_90d", "spend_last_90d", "orders_last_180d",
-            "spend_last_180d", "spend_rate_6m"]
-
-
-def customer_features(tx, ref_date):
-    """Behaviour of each customer using only transactions before ref_date."""
-    first, last = {}, {}
-    invoices, invoices90, invoices180 = defaultdict(set), defaultdict(set), defaultdict(set)
-    spend, spend90, spend180 = defaultdict(float), defaultdict(float), defaultdict(float)
-    products = defaultdict(set)
-    window = ref_date - timedelta(days=90)
-    window180 = ref_date - timedelta(days=round(config.PREDICTION_MONTHS * 30.44))
-    for t in tx:
-        d = t.date.date()
-        if d >= ref_date:
-            continue
-        c = t.customer_id
-        first[c] = min(first.get(c, d), d)
-        last[c] = max(last.get(c, d), d)
-        invoices[c].add(t.invoice)
-        spend[c] += t.revenue
-        products[c].add(t.stock_code)
-        if d >= window:
-            invoices90[c].add(t.invoice)
-            spend90[c] += t.revenue
-        if d >= window180:
-            invoices180[c].add(t.invoice)
-            spend180[c] += t.revenue
-    feats = {}
-    for c in spend:
-        f = len(invoices[c])
-        tenure = (ref_date - first[c]).days
-        feats[c] = {
-            "recency_days": (ref_date - last[c]).days,
-            "frequency": f,
-            "monetary": spend[c],
-            "avg_order_value": spend[c] / f,
-            "tenure_days": tenure,
-            "distinct_products": len(products[c]),
-            "orders_last_90d": len(invoices90[c]),
-            "spend_last_90d": spend90[c],
-            "orders_last_180d": len(invoices180[c]),
-            "spend_last_180d": spend180[c],
-            # average spend per prediction window over the customer's history
-            "spend_rate_6m": spend[c] / max(30, tenure) * config.PREDICTION_MONTHS * 30.44,
-        }
-    return feats
+FEATURES = ["recency", "frequency", "total_spend", "avg_order_value", "tenure", "distinct_products",
+            "orders_90d", "spend_90d", "orders_180d", "spend_180d", "avg_spend_per_6m"]
+FEATURE_LABELS = {
+    "recency": "Recency (days)", "frequency": "Frequency (orders)", "total_spend": "Total spend",
+    "avg_order_value": "Average order value", "tenure": "Tenure (days)", "distinct_products": "Distinct products",
+    "orders_90d": "Orders in last 90 days", "spend_90d": "Spend in last 90 days",
+    "orders_180d": "Orders in last 180 days", "spend_180d": "Spend in last 180 days",
+    "avg_spend_per_6m": "Average spend per 6 months"}
 
 
-def to_x(f):
-    return [f[name] for name in FEATURES]
+def cutoff_date(df):
+    end = df["InvoiceDate"].max().normalize() + pd.Timedelta(days=1)
+    return end - pd.DateOffset(months=config.PREDICTION_MONTHS), end
+
+
+def features_at(df, date):
+    """The 11 behavioural features of every customer, using purchases before `date` only."""
+    h = df[df["InvoiceDate"] < date]
+    inv = h.groupby(["CustomerID", "Invoice"]).agg(d=("InvoiceDate", "max"), v=("Revenue", "sum")).reset_index()
+    g = inv.groupby("CustomerID")
+    f = pd.DataFrame({
+        "recency": (date - g["d"].max()).dt.days,
+        "frequency": g["Invoice"].nunique(),
+        "total_spend": g["v"].sum(),
+        "tenure": (date - g["d"].min()).dt.days,
+    })
+    f["avg_order_value"] = f["total_spend"] / f["frequency"]
+    f["distinct_products"] = h.groupby("CustomerID")["StockCode"].nunique()
+    for days in (90, 180):
+        recent = inv[inv["d"] >= date - pd.Timedelta(days=days)].groupby("CustomerID")
+        f[f"orders_{days}d"] = recent["Invoice"].nunique()
+        f[f"spend_{days}d"] = recent["v"].sum()
+    f = f.fillna(0)
+    f["avg_spend_per_6m"] = f["total_spend"] / np.maximum(f["tenure"], config.MIN_OBSERVATION_DAYS) * 182.5
+    last6 = inv[inv["d"] >= date - pd.DateOffset(months=config.PREDICTION_MONTHS)]
+    f["baseline_last_6m"] = last6.groupby("CustomerID")["v"].sum()
+    return f.fillna(0)
+
+
+def metrics(y, p):
+    return {"r2": r2_score(y, p), "mae": mean_absolute_error(y, p), "rmse": float(np.sqrt(mean_squared_error(y, p)))}
+
+
+def make_models():
+    return {
+        "Linear regression": make_pipeline(StandardScaler(), LinearRegression()),
+        "Random forest": RandomForestRegressor(random_state=config.RANDOM_SEED, **config.RF_PARAMS),
+        "Gradient boosting": GradientBoostingRegressor(random_state=config.RANDOM_SEED, **config.GB_PARAMS),
+    }
 
 
 def run():
-    utils.ensure_dirs()
-    seg_path = utils.out_path("03_customer_segments.csv")
-    utils.require(seg_path, "step 3 (segmentation)")
-    segment_of = {r["customer_id"]: r["segment"] for r in utils.read_csv(seg_path)}
-    tx = utils.load_clean()
-    end_date = max(t.date for t in tx).date()
-    snapshot = end_date + timedelta(days=1)
-    horizon = timedelta(days=round(config.PREDICTION_MONTHS * 30.44))
-    cutoff = snapshot - horizon
-    print(f"   training cut-off {cutoff}; predicting spend {cutoff} to {end_date}")
+    df = load_clean()
+    cut, end = cutoff_date(df)
+    print(f"   training window: up to {cut.date()}; target: spend {cut.date()} to {end.date()}")
 
-    # ------------------------------------------------- Part B: train and test
-    calib = customer_features(tx, cutoff)
-    holdout = defaultdict(float)
-    prev_period = defaultdict(float)
-    for t in tx:
-        d = t.date.date()
-        if d >= cutoff:
-            holdout[t.customer_id] += t.revenue
-        elif d >= cutoff - horizon:
-            prev_period[t.customer_id] += t.revenue
+    X_all = features_at(df, cut)
+    future = df[(df["InvoiceDate"] >= cut) & (df["InvoiceDate"] < end)].groupby("CustomerID")["Revenue"].sum()
+    X_all["future_spend"] = future.reindex(X_all.index).fillna(0)
+    X_all.reset_index().to_csv(f"{config.OUTPUT_DIR}/05_training_features.csv", index=False)
 
-    customers = sorted(calib)
-    rng = random.Random(config.RANDOM_SEED)
-    rng.shuffle(customers)
-    n_test = int(len(customers) * config.TEST_SHARE)
-    test, train = customers[:n_test], customers[n_test:]
+    tr, te = train_test_split(X_all, test_size=config.TEST_SHARE, random_state=config.RANDOM_SEED)
+    y_tr, y_te = tr["future_spend"], te["future_spend"]
 
-    model = LinearRegression().fit([to_x(calib[c]) for c in train], [holdout[c] for c in train])
-    pred = [max(0.0, p) for p in model.predict([to_x(calib[c]) for c in test])]
-    actual = [holdout[c] for c in test]
-    base = [prev_period[c] for c in test]
+    results, preds, fitted = [], {}, {}
+    for name, model in make_models().items():
+        model.fit(tr[FEATURES], y_tr)
+        p = np.clip(model.predict(te[FEATURES]), 0, None)
+        preds[name], fitted[name] = p, model
+        results.append({"model": name, **metrics(y_te, p)})
+        print(f"     {name:<18} R2={results[-1]['r2']:.3f}  MAE=£{results[-1]['mae']:,.0f}")
+    base = te["baseline_last_6m"].values
+    results.append({"model": "Baseline (last 6 months)", **metrics(y_te, base)})
+    res = pd.DataFrame(results)
+    best = res[res["model"] != "Baseline (last 6 months)"].sort_values("r2", ascending=False).iloc[0]["model"]
+    res["selected"] = res["model"] == best
+    save_csv(res.round(4), "05_model_metrics.csv")
+    print(f"   selected model: {best}")
 
-    metrics = [
-        ["R-squared", r_squared(actual, pred), r_squared(actual, base)],
-        ["Mean absolute error (GBP)", mae(actual, pred), mae(actual, base)],
-        ["Root mean squared error (GBP)", rmse(actual, pred), rmse(actual, base)],
-    ]
-    utils.write_csv(utils.out_path("05_model_metrics.csv"),
-                    ["metric", "regression_model", "baseline_last_period"],
-                    [[m, round(a, 4), round(b, 4)] for m, a, b in metrics])
-    utils.write_csv(utils.out_path("05_model_coefficients.csv"),
-                    ["feature (standardised)", "coefficient"],
-                    [["intercept", round(model.intercept, 4)]] +
-                    [[f, round(c, 4)] for f, c in zip(FEATURES, model.coef)])
-    utils.write_csv(utils.out_path("05_calibration_holdout.csv"),
-                    ["customer_id", "calibration_frequency", "calibration_monetary", "holdout_spend"],
-                    [[c, calib[c]["frequency"], round(calib[c]["monetary"], 2), round(holdout[c], 2)]
-                     for c in sorted(calib)])
+    # interpretation: linear coefficients (standardised) and tree feature importance
+    lin = fitted["Linear regression"].named_steps["linearregression"]
+    coef = pd.DataFrame({"feature": ["Intercept"] + [FEATURE_LABELS[f] for f in FEATURES],
+                         "coefficient": [lin.intercept_] + list(lin.coef_)})
+    save_csv(coef.round(4), "05_model_coefficients.csv")
+    tree = fitted[best] if best != "Linear regression" else fitted["Gradient boosting"]
+    imp = pd.DataFrame({"feature": [FEATURE_LABELS[f] for f in FEATURES], "importance": tree.feature_importances_})
+    imp = imp.sort_values("importance", ascending=False)
+    save_csv(imp.round(4), "05_feature_importance.csv")
 
-    # decile check: average predicted vs actual spend, test customers ranked by prediction
-    order = sorted(range(len(test)), key=lambda i: pred[i])
-    deciles = []
-    for d in range(10):
-        idx = order[d * len(order) // 10:(d + 1) * len(order) // 10]
-        deciles.append((f"D{d + 1}", mean([pred[i] for i in idx]), mean([actual[i] for i in idx])))
-    charts.save(charts.grouped_columns(
-        [d[0] for d in deciles],
-        [("Predicted (£)", [round(d[1]) for d in deciles]), ("Actual (£)", [round(d[2]) for d in deciles])],
-        f"Model check on test customers: predicted vs actual {config.PREDICTION_MONTHS}-month spend by decile"),
-        "05_model_deciles.svg")
+    # decile chart on test customers (selected model)
+    t = pd.DataFrame({"pred": preds[best], "actual": y_te.values})
+    t["decile"] = pd.qcut(t["pred"].rank(method="first"), 10, labels=[f"D{i}" for i in range(1, 11)])
+    dec = t.groupby("decile", observed=True)[["pred", "actual"]].mean().reset_index()
+    save_csv(dec.round(2), "05_model_deciles.csv")
+    fig, ax = plt.subplots(figsize=(8, 4))
+    x = np.arange(len(dec))
+    ax.bar(x - 0.2, dec["pred"], 0.4, label="Predicted", color=COLOURS[1])
+    ax.bar(x + 0.2, dec["actual"], 0.4, label="Actual", color=COLOURS[0])
+    ax.set_xticks(x, dec["decile"])
+    ax.legend(frameon=False)
+    _style(ax, f"Predicted vs actual six-month spend by decile ({best}, test customers)", "", "£ per customer")
+    save_chart(fig, "05_model_deciles")
+    bar_chart(res["model"], res["r2"], "Model comparison: R² on held-out customers", "R²", "05_model_comparison")
 
-    # --------------------------------------- Part A + final scoring (all data)
-    now = customer_features(tx, snapshot)
-    final_pred = dict(zip(sorted(now), (max(0.0, p) for p in model.predict([to_x(now[c]) for c in sorted(now)]))))
-    preds_sorted = sorted(final_pred.values())
-    high_cut = quantile(preds_sorted, 0.80)
-    med_cut = quantile(preds_sorted, 0.50)
+    # final model: refit on all customers, then score everyone on their full history
+    final = make_models()[best].fit(X_all[FEATURES], X_all["future_spend"])
+    now = features_at(df, end)
+    now["predicted_6m_spend"] = np.clip(final.predict(now[FEATURES]), 0, None).round(2)
 
-    rows = []
-    for c in sorted(now):
-        f = now[c]
-        observed_years = max(config.MIN_OBSERVATION_DAYS, f["tenure_days"]) / 365.25
-        annual_freq = f["frequency"] / observed_years
-        hist_clv = f["avg_order_value"] * annual_freq * config.CUSTOMER_LIFESPAN_YEARS * config.PROFIT_MARGIN
-        p = final_pred[c]
-        tier = "High" if p >= high_cut else "Medium" if p >= med_cut else "Low"
-        rows.append([c, segment_of.get(c, ""), f["frequency"], round(f["monetary"], 2),
-                     round(f["avg_order_value"], 2), round(annual_freq, 2), round(hist_clv, 2), round(p, 2), tier])
-    rows.sort(key=lambda r: -r[7])
-    utils.write_csv(utils.out_path("05_customer_value.csv"),
-                    ["customer_id", "segment", "frequency", "monetary", "avg_order_value",
-                     "purchases_per_year", "historical_clv", f"predicted_{config.PREDICTION_MONTHS}m_spend",
-                     "value_tier"], rows)
+    # historical CLV = AOV x purchases per year x lifespan x margin  (Berger and Nasr, 1998)
+    years = np.maximum(now["tenure"], config.MIN_OBSERVATION_DAYS) / 365.25
+    now["purchases_per_year"] = now["frequency"] / years
+    now["historical_clv"] = (now["avg_order_value"] * now["purchases_per_year"] *
+                             config.CUSTOMER_LIFESPAN_YEARS * config.PROFIT_MARGIN).round(2)
 
-    seg_pred = defaultdict(list)
-    for r in rows:
-        seg_pred[r[1]].append(r[7])
-    seg_items = sorted(seg_pred.items(), key=lambda kv: -mean(kv[1]))
-    charts.save(charts.bar_chart_h([s for s, _ in seg_items], [mean(v) for _, v in seg_items],
-                                   f"Average predicted {config.PREDICTION_MONTHS}-month spend by segment (£)",
-                                   label_width=200, colour=charts.COLOURS[4]), "05_predicted_by_segment.svg")
+    rank = now["predicted_6m_spend"].rank(ascending=False, method="first") / len(now)
+    now["value_tier"] = np.where(rank <= config.HIGH_TIER_SHARE, "High",
+                                 np.where(rank <= config.HIGH_TIER_SHARE + config.MEDIUM_TIER_SHARE, "Medium", "Low"))
+    seg = pd.read_csv(f"{config.OUTPUT_DIR}/03_customer_segments.csv", usecols=["CustomerID", "segment"])
+    now = now.reset_index().merge(seg, on="CustomerID", how="left")
+    cols = ["CustomerID", "segment", "frequency", "total_spend", "avg_order_value", "historical_clv",
+            "predicted_6m_spend", "value_tier"]
+    now = now[cols].sort_values("predicted_6m_spend", ascending=False)
+    save_csv(now.round(2), "05_customer_value.csv")
 
-    total_pred = sum(final_pred.values())
-    high_share = sum(r[7] for r in rows if r[8] == "High") / total_pred if total_pred else 0
-    utils.write_json(utils.out_path("05_clv_summary.json"), {
-        "cutoff_date": cutoff.isoformat(), "train_customers": len(train), "test_customers": len(test),
-        "r2_model": round(metrics[0][1], 4), "r2_baseline": round(metrics[0][2], 4),
-        "mae_model": round(metrics[1][1], 2), "mae_baseline": round(metrics[1][2], 2),
-        "total_predicted_spend": round(total_pred, 2), "high_tier_share_of_predicted": round(high_share, 4),
-        "avg_historical_clv": round(mean([r[6] for r in rows]), 2),
-        "profit_margin": config.PROFIT_MARGIN, "lifespan_years": config.CUSTOMER_LIFESPAN_YEARS})
-
-    for m, a, b in metrics:
-        print(f"   {m:<32} model {a:>12,.3f}   baseline {b:>12,.3f}")
-    print(f"   High-value tier (top 20%) holds {high_share:.1%} of predicted spend")
-
-
-if __name__ == "__main__":
-    with utils.Timer("Step 5: customer lifetime value"):
-        run()
+    tiers = now.groupby("value_tier").agg(customers=("CustomerID", "count"), predicted=("predicted_6m_spend", "sum"))
+    tiers["share_of_predicted_spend_pct"] = (tiers["predicted"] / tiers["predicted"].sum() * 100).round(2)
+    by_seg = now.groupby("segment")["predicted_6m_spend"].mean().sort_values(ascending=False)
+    bar_chart(by_seg.index, by_seg.values, "Average predicted six-month spend by segment (£)", "£ per customer",
+              "05_predicted_by_segment")
+    save_json({"cutoff_date": cut.date().isoformat(), "end_date": end.date().isoformat(),
+               "train_customers": len(tr), "test_customers": len(te), "selected_model": best,
+               "avg_historical_clv": round(float(now["historical_clv"].mean()), 2),
+               "tiers": tiers.reset_index().to_dict(orient="records"),
+               "avg_predicted_by_segment": by_seg.round(2).to_dict()}, "05_clv_summary.json")

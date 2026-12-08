@@ -1,113 +1,75 @@
-# From Transactions to Strategy: Customer Intelligence for Cross-Selling in Online Retail
+# From Transactions to Strategy: Customer Intelligence for Online Retail
 
-An analytical study of customer intelligence for cross-selling, using two years of real transactions from a UK online retailer. The project segments customers, finds products bought together, predicts customer value, and turns these insights into a cross-selling strategy for each segment.
+MBA project (Artificial Intelligence & Machine Learning), Dr. D. Y. Patil Vidyapeeth, Centre for Online Learning, Pune.
 
-**Everything is written in pure Python (standard library only).** There are no pip installs, paid tools or third-party APIs. Every algorithm (K-means, Apriori, regression, statistical tests, charts, Excel reader) is coded from scratch, so each line can be explained.
+The project uses the UCI **Online Retail II** dataset (1,067,371 transactions of a UK online gift-ware retailer, Dec 2009 – Dec 2011). It turns those transactions into AI-based, segment-wise cross-selling and upselling strategies.
 
-- **Live dashboard:** `https://amit-juwatkar.github.io/Customer-Intelligence/`
-- **Data:** [UCI Online Retail II](https://archive.ics.uci.edu/dataset/502/online+retail+ii) (CC BY 4.0)
+- **Live dashboard:** https://amit-juwatkar.github.io/Customer-Intelligence/
+- **Dataset:** https://archive.ics.uci.edu/dataset/502/online+retail+ii
 
----
+## What the framework does
 
-## What the project does
-
-| Step | Module | Objectives | Output |
+| Step | Objectives | Technique | Main outputs |
 |---|---|---|---|
-| 1 | `step1_prepare.py` | Clean the data | `data/clean_transactions.csv`, `01_cleaning_log.csv` |
-| 2 | `step2_eda.py` | Sales by month, product and country | `02_*.csv`, `kpis.json`, 4 charts |
-| 3 | `step3_segmentation.py` | RFM + K-means segmentation | `03_customer_segments.csv`, `03_segment_profile.csv`, elbow and silhouette charts |
-| 4 | `step4_market_basket.py` | Apriori association rules | `04_association_rules.csv`, `04_frequent_bundles.csv` |
-| 5 | `step5_clv.py` | Historical CLV and 6-month spend prediction | `05_customer_value.csv`, `05_model_metrics.csv` |
-| 6 | `step6_hypotheses.py` | Tests of hypotheses H1 to H4 | `06_hypothesis_tests.csv` |
-| 7 | `step7_cross_sell.py` | Segment strategy and top-3 offers per customer | `07_segment_strategy.csv`, `07_customer_recommendations.csv` |
-| 8 | `step8_dashboard.py` | Results web page | `docs/index.html` |
+| 1 Prepare | 1 | Six cleaning rules, each logged | `01_cleaning_log.csv`, clean data |
+| 2 Sales | 2–3 | Descriptive statistics, trends | `kpis.json`, monthly / product / country tables |
+| 3 Segments | 4–6 | RFM, log + standardise, K-means (k-means++), elbow and silhouette (scikit-learn) | `03_customer_segments.csv`, `03_segment_profile.csv` |
+| 4 Basket | 7–8 | Apriori, support / confidence / lift (mlxtend) | `04_association_rules.csv`, `04_frequent_bundles.csv` |
+| 5 Customer value | 9–10 | Historical CLV; ML spend prediction with linear regression, random forest and gradient boosting, compared with a baseline on held-out customers | `05_model_metrics.csv`, `05_customer_value.csv` |
+| 6 Hypotheses | H1–H4 | ANOVA, Pearson, bootstrap, chi-square with Bonferroni correction (SciPy) | `06_hypothesis_tests.csv` |
+| 7 AI cross-sell and upsell | 11 | Item-based collaborative filtering blended with association rules, plus upsell within product groups; tested by hit rate@3 | `07_customer_recommendations.csv`, `07_recommender_eval.csv`, `07_segment_strategy.csv` |
+| 8 Dashboard | 12 | Interactive Plotly page with segment and country filters | `docs/index.html` |
 
-All tables go to `outputs/` (they open in Excel) and all charts go to `outputs/charts/` as SVG files (they can be inserted into Word or PowerPoint).
+### Time-based validation
+- **Cut-off date:** 10 June 2011, which is six months before the day after the last transaction (9 December 2011). The last six months of data form the test period.
+- **Spend prediction:** behaviour before the cut-off predicts each customer's spend in the following six months. Models are trained on 70% of customers and tested on the other 30%.
+- **Recommendations:** the hybrid weight is chosen on the six months *before* the cut-off. The engine is then tested on the six months *after* it, which were never used for tuning.
+- **Hit rate@3:** the share of customers who bought at least one of their three recommended new products.
 
 ## How to run
 
-1. Install **Python 3.10 or later** from [python.org](https://www.python.org/downloads/). Nothing else is needed.
-2. Download the dataset from the [UCI page](https://archive.ics.uci.edu/dataset/502/online+retail+ii), unzip it, and put `online_retail_II.xlsx` in the `data/` folder. Do not edit or re-save the file.
-3. Open a terminal in the project folder and run:
+1. Install Python 3.10 or later.
+2. Install the libraries:
+   ```
+   python -m pip install -r requirements.txt
+   ```
+3. Download `online_retail_II.xlsx` from the dataset link above and place it in the `data` folder.
+4. Run everything:
+   ```
+   python run_all.py
+   ```
+   On Mac or Linux, use `python3 run_all.py`. The first run spends a few minutes reading the Excel file.
+   - To re-run from a later step: `python run_all.py 5`
+5. Open `docs/index.html` in a browser. Tables are written to `outputs/`, and charts (PNG and SVG) to `outputs/charts/`.
 
-```
-python run_all.py
-```
+All settings and assumptions are in `config.py`: thresholds, number of segments, profit margin, model parameters and hybrid weights.
 
-On Mac or Linux, use `python3` instead of `python`. The first run takes about 2–3 minutes, mostly to read the 1-million-row Excel file. Later runs reuse the cleaned data.
-
-| Command | What it does |
-|---|---|
-| `python run_all.py` | Runs all 8 steps |
-| `python run_all.py --refresh` | Re-reads the Excel file and reruns everything |
-| `python run_all.py --from 4` | Starts from step 4 (earlier outputs must exist) |
-| `python -m retail.step3_segmentation` | Runs one step on its own |
-
-4. Open `docs/index.html` in a browser to see the dashboard.
-
-## Settings and assumptions
-
-All parameters are in `config.py`, including number of segments, support and confidence thresholds, profit margin, prediction window and significance level. Change them there, not in the code.
-
-- **Segments (`K_FINAL = 4`):** after the first run, check `outputs/charts/03_elbow.svg` and `03_elbow_silhouette.csv`. If the elbow or silhouette points to a different k, update `K_FINAL` and run `python run_all.py --from 3`.
-- **Profit margin (10%) and lifespan (3 years):** assumed, because the dataset has no cost data.
-- **Market basket:** minimum support 1%, minimum confidence 30%, minimum lift 1.5.
-
-## Methods in brief
-
-- **Cleaning:** removes cancelled invoices, missing customer IDs, zero or negative quantities and prices, non-product codes (postage, fees) and duplicates.
-- **RFM:** recency (days since last purchase), frequency (number of invoices) and monetary value (total spend). Values are log-transformed and standardised before clustering.
-- **K-means:** k-means++ starting points, 10 restarts. The number of segments is chosen with the elbow method and the silhouette score.
-- **Apriori:** support, confidence and lift for item sets of up to 3 products.
-- **CLV:** historical CLV = average order value × purchases per year × lifespan × margin. Future spend is predicted with a linear regression trained on the first 18 months and tested on 30% of customers it has not seen, compared against a "last 6 months" baseline.
-- **Hypotheses:** one-way ANOVA (H1), Pearson correlation (H2), Pareto share with a bootstrap confidence interval (H3), and chi-square tests with Bonferroni correction (H4).
-- **Cross-selling:** a customer who has bought the "if" side of a rule but not the "then" product is offered that product. Offers are ranked by confidence × lift and prioritised by predicted value.
-
-## Publishing the dashboard (working URL)
-
-1. Run the project so that `docs/index.html` exists.
-2. In `config.py`, set `AUTHOR` and `GITHUB_URL`, then run `python run_all.py --from 8`.
-3. Push the project to GitHub (see below).
-4. On GitHub, go to **Settings → Pages**, choose branch `main` and folder `/docs`, then click **Save**.
-5. After 1–2 minutes the dashboard is live at `https://amit-juwatkar.github.io/Customer-Intelligence/`.
-
-```
-git init
-git add .
-git commit -m "Retail customer intelligence project"
-git branch -M main
-git remote add origin https://github.com/amit-juwatkar/Customer-Intelligence.git
-git push -u origin main
-```
-
-The data files are excluded by `.gitignore`, because the dataset is downloaded from UCI.
+## Publishing the dashboard
+Push the repository to GitHub. Then go to **Settings → Pages**, choose **Deploy from a branch**, and select `main` with the `/docs` folder. The site is served at the dashboard URL above.
 
 ## Project structure
-
 ```
-retail-customer-intelligence/
+Customer-Intelligence/
 ├── config.py              settings and assumptions
-├── run_all.py             runs all steps in order
+├── run_all.py             runs all eight steps in order
+├── requirements.txt       Python libraries
 ├── retail/
-│   ├── xlsx_reader.py     reads Excel files with the standard library
-│   ├── stats.py           descriptive statistics, ANOVA, correlation, chi-square, bootstrap
-│   ├── kmeans.py          K-means and silhouette score
-│   ├── apriori.py         Apriori and association rules
-│   ├── regression.py      linear regression and accuracy measures
-│   ├── charts.py          SVG charts
-│   ├── utils.py           file helpers
-│   └── step1_ … step8_    the eight analysis steps
-├── data/                  put online_retail_II.xlsx here
-├── outputs/               result tables (CSV) and charts (SVG)
-└── docs/                  dashboard (GitHub Pages)
+│   ├── utils.py           file and chart helpers
+│   ├── step1_prepare.py   ... step8_dashboard.py
+│   └── dashboard_template.html
+├── data/                  online_retail_II.xlsx goes here (not committed)
+├── outputs/               result tables (CSV/JSON) and charts (PNG/SVG)
+└── docs/                  dashboard published with GitHub Pages
 ```
 
-## Limitations
+## Libraries
+pandas, NumPy, scikit-learn, SciPy, mlxtend, openpyxl, matplotlib, and Plotly.js (loaded in the browser). All are free and open source.
 
-The data comes from a single UK retailer, and many of its customers are wholesalers. It covers 2009–2011 and has no cost or demographic data, so findings should be generalised with care.
+If mlxtend is not installed, step 4 uses a built-in implementation of the same Apriori algorithm.
 
-## Author
-
-Amit Juwatkar · MBA (Artificial Intelligence & Machine Learning) · Dr. D. Y. Patil Vidyapeeth, Centre for Online Learning, Pune
-
-Data: Chen, D. (2019). Online Retail II. UCI Machine Learning Repository.
+## Version 2 changes (aligned with the revised proposal)
+- **Libraries:** moved from the standard library only to pandas, scikit-learn, SciPy, mlxtend and Plotly.
+- **Spend prediction:** linear regression, random forest and gradient boosting are now compared, and the best model on held-out customers is selected.
+- **Recommendations:** the rule-based offer engine is replaced by an AI cross-sell and upsell engine. It blends item-based collaborative filtering with association rules, adds an upsell offer, and is evaluated by hit rate@3.
+- **Dashboard:** now an interactive Plotly dashboard with five views (sales, segments, associations, customer value, recommendations), segment and country filters, and a customer lookup.
+- **Removed files:** the version 1 modules `xlsx_reader.py`, `kmeans.py`, `apriori.py`, `regression.py`, `stats.py` and `charts.py` are no longer needed.

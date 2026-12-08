@@ -1,1 +1,1 @@
-"""Customer intelligence for online retail: analysis modules (standard library only)."""
+"""Customer intelligence framework for online retail (Online Retail II)."""

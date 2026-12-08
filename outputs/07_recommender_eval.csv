@@ -1,0 +1,5 @@
+method,customers_tested,hit_rate_at_3,precision_at_3
+Popularity baseline,2494,0.1588,0.0584
+Association rules only,2494,0.2137,0.0881
+Collaborative filtering only,2494,0.2253,0.0976
+Hybrid AI engine (CF + rules),2494,0.2358,0.1014

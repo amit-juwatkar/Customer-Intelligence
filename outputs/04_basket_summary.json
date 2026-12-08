@@ -1,9 +1,11 @@
 {
   "baskets": 36594,
-  "median_basket_size": 15,
-  "frequent_itemsets": 873,
-  "rules": 525,
+  "median_products_per_basket": 15.0,
   "min_support": 0.01,
   "min_confidence": 0.3,
-  "min_lift": 1.5
+  "min_lift": 1.5,
+  "frequent_itemsets": 873,
+  "rules": 525,
+  "max_lift": 54.66,
+  "engine": "mlxtend"
 }

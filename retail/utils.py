@@ -1,11 +1,15 @@
-"""Shared helpers: folders, CSV/JSON input and output, loading clean data."""
-import csv
+"""Small helpers shared by every step: folders, file output and charts."""
 import json
 import os
-import time
-from datetime import datetime
 
-import config
+import matplotlib
+matplotlib.use("Agg")                      # draw charts without a screen
+import matplotlib.pyplot as plt           # noqa: E402
+import pandas as pd                        # noqa: E402
+
+import config                              # noqa: E402
+
+COLOURS = ["#B91C1C", "#1D4ED8", "#047857", "#B45309", "#6D28D9", "#0E7490", "#BE185D", "#4B5563"]
 
 
 def ensure_dirs():
@@ -13,89 +17,83 @@ def ensure_dirs():
         os.makedirs(d, exist_ok=True)
 
 
-def out_path(name):
-    """Path of a file inside the outputs folder."""
+def out(name):
     return os.path.join(config.OUTPUT_DIR, name)
 
 
-def write_csv(path, header, rows):
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(header)
-        w.writerows(rows)
+def save_csv(df, name, index=False):
+    path = out(name)
+    df.to_csv(path, index=index)
+    print(f"   saved {os.path.relpath(path, config.BASE_DIR)}")
+    return path
 
 
-def read_csv(path):
-    """Read a CSV into a list of dicts (all values as text)."""
-    with open(path, newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
-
-
-def write_json(path, data):
+def save_json(obj, name):
+    path = out(name)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, default=str)
+        json.dump(obj, f, indent=2, default=_json_default)
+    print(f"   saved {os.path.relpath(path, config.BASE_DIR)}")
+    return path
 
 
-def read_json(path):
-    with open(path, encoding="utf-8") as f:
+def load_json(name):
+    with open(out(name), encoding="utf-8") as f:
         return json.load(f)
 
 
-def write_text(path, text):
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-
-
-def require(path, step_name):
-    if not os.path.exists(path):
-        raise SystemExit(f"Missing {os.path.basename(path)}. Run {step_name} first "
-                         f"(or simply run: python run_all.py).")
-
-
-class Transaction:
-    """One cleaned line of an invoice."""
-    __slots__ = ("invoice", "stock_code", "description", "quantity",
-                 "date", "price", "customer_id", "country", "revenue")
-
-    def __init__(self, row):
-        self.invoice = row[0]
-        self.stock_code = row[1]
-        self.description = row[2]
-        self.quantity = int(row[3])
-        self.date = datetime.fromisoformat(row[4])
-        self.price = float(row[5])
-        self.customer_id = row[6]
-        self.country = row[7]
-        self.revenue = float(row[8])
+def _json_default(o):
+    if hasattr(o, "item"):
+        return o.item()
+    if isinstance(o, (pd.Timestamp,)):
+        return o.isoformat()
+    return str(o)
 
 
 def load_clean():
-    """Load the cleaned transactions written by step 1."""
-    require(config.CLEAN_CSV, "step 1 (data preparation)")
-    with open(config.CLEAN_CSV, newline="", encoding="utf-8") as f:
-        reader = csv.reader(f)
-        next(reader)                     # header
-        return [Transaction(r) for r in reader]
+    """Read the cleaned transactions written by step 1."""
+    df = pd.read_csv(config.CLEAN_CSV, dtype={"Invoice": str, "StockCode": str, "CustomerID": "Int64"},
+                     parse_dates=["InvoiceDate"])
+    return df
 
 
-def money(x):
-    return f"£{x:,.0f}"
+# ------------------------------------------------------------------ charts
+def _style(ax, title, xlabel="", ylabel=""):
+    ax.set_title(title, fontsize=12, fontweight="bold", loc="left")
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(axis="y", color="#E5E7EB", linewidth=0.8)
+    ax.set_axisbelow(True)
 
 
-def pct(x, digits=1):
-    return f"{100 * x:.{digits}f}%"
+def save_chart(fig, name):
+    """Save each chart as PNG (for Word/PowerPoint) and SVG (sharp, for the web)."""
+    for ext in ("png", "svg"):
+        fig.savefig(os.path.join(config.CHART_DIR, f"{name}.{ext}"), dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print(f"   chart  outputs/charts/{name}.png")
 
 
-class Timer:
-    """Prints how long a step took."""
+def line_chart(x, y, title, ylabel, name, xlabel=""):
+    fig, ax = plt.subplots(figsize=(9, 4))
+    ax.plot(x, y, color=COLOURS[0], linewidth=2, marker="o", markersize=3)
+    _style(ax, title, xlabel, ylabel)
+    fig.autofmt_xdate()
+    save_chart(fig, name)
 
-    def __init__(self, label):
-        self.label = label
 
-    def __enter__(self):
-        self.start = time.time()
-        print(f"\n=== {self.label} ===")
-        return self
+def barh_chart(labels, values, title, xlabel, name, colour=COLOURS[0]):
+    fig, ax = plt.subplots(figsize=(9, 0.45 * len(labels) + 1.2))
+    labels = [str(l)[:45] for l in labels]
+    ax.barh(labels[::-1], list(values)[::-1], color=colour)
+    _style(ax, title, xlabel)
+    ax.grid(axis="x", color="#E5E7EB", linewidth=0.8)
+    ax.grid(axis="y", visible=False)
+    save_chart(fig, name)
 
-    def __exit__(self, *exc):
-        print(f"--- done in {time.time() - self.start:.1f} s")
+
+def bar_chart(labels, values, title, ylabel, name, colour=COLOURS[0]):
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.bar([str(l) for l in labels], values, color=colour)
+    _style(ax, title, "", ylabel)
+    save_chart(fig, name)

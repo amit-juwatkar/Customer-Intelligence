@@ -1,14 +1,34 @@
 {
   "cutoff_date": "2011-06-10",
-  "train_customers": 3461,
-  "test_customers": 1483,
-  "r2_model": 0.6235,
-  "r2_baseline": 0.4734,
-  "mae_model": 667.46,
-  "mae_baseline": 644.31,
-  "total_predicted_spend": 6695790.88,
-  "high_tier_share_of_predicted": 0.7928,
-  "avg_historical_clv": 648.74,
-  "profit_margin": 0.1,
-  "lifespan_years": 3
+  "end_date": "2011-12-10",
+  "train_customers": 3460,
+  "test_customers": 1484,
+  "selected_model": "Gradient boosting",
+  "avg_historical_clv": 650.16,
+  "tiers": [
+    {
+      "value_tier": "High",
+      "customers": 1170,
+      "predicted": 4914807.68,
+      "share_of_predicted_spend_pct": 80.97
+    },
+    {
+      "value_tier": "Low",
+      "customers": 2926,
+      "predicted": 322712.57,
+      "share_of_predicted_spend_pct": 5.32
+    },
+    {
+      "value_tier": "Medium",
+      "customers": 1756,
+      "predicted": 832165.21,
+      "share_of_predicted_spend_pct": 13.71
+    }
+  ],
+  "avg_predicted_by_segment": {
+    "Champions": 4015.58,
+    "New / Promising": 438.27,
+    "Cannot Lose Them": 389.47,
+    "Hibernating": 87.69
+  }
 }

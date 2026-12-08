@@ -1,47 +1,39 @@
-"""
-Run the whole analysis in order.
+"""Run the complete analysis: python run_all.py
 
-    python run_all.py            run every step (step 1 is skipped if clean data exists)
-    python run_all.py --refresh  re-read the Excel file and rerun everything
-    python run_all.py --from 4   start from step 4 (earlier outputs must exist)
+Optional: python run_all.py 3   -> start from step 3 (earlier outputs are reused).
 """
-import os
 import sys
 import time
 
-import config
-from retail import (step1_prepare, step2_eda, step3_segmentation, step4_market_basket,
-                    step5_clv, step6_hypotheses, step7_cross_sell, step8_dashboard, utils)
+from retail import (step1_prepare, step2_sales, step3_segmentation, step4_basket, step5_clv,
+                    step6_hypotheses, step7_recommender, step8_dashboard)
+from retail.utils import ensure_dirs
 
 STEPS = [
-    (1, "Data preparation", step1_prepare),
-    (2, "Exploratory analysis", step2_eda),
-    (3, "Customer segmentation", step3_segmentation),
-    (4, "Market basket analysis", step4_market_basket),
-    (5, "Customer lifetime value", step5_clv),
-    (6, "Hypothesis testing", step6_hypotheses),
-    (7, "Cross-sell strategy", step7_cross_sell),
-    (8, "Dashboard", step8_dashboard),
+    ("Prepare and clean the data", step1_prepare),
+    ("Sales patterns", step2_sales),
+    ("Customer segmentation (RFM + K-means)", step3_segmentation),
+    ("Market basket analysis (Apriori)", step4_basket),
+    ("Customer lifetime value (ML models)", step5_clv),
+    ("Hypothesis tests", step6_hypotheses),
+    ("AI cross-sell and upsell engine", step7_recommender),
+    ("Dashboard", step8_dashboard),
 ]
 
 
-def main(args):
-    start_from = int(args[args.index("--from") + 1]) if "--from" in args else 1
-    refresh = "--refresh" in args
+def main():
+    start_at = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+    ensure_dirs()
     t0 = time.time()
-    for number, label, module in STEPS:
-        if number < start_from:
+    for i, (label, module) in enumerate(STEPS, 1):
+        if i < start_at:
             continue
-        if number == 1 and not refresh and os.path.exists(config.CLEAN_CSV):
-            print("\n=== Step 1: data preparation ===\n   clean data already exists; "
-                  "skipping (use --refresh to rebuild)")
-            continue
-        with utils.Timer(f"Step {number}: {label.lower()}"):
-            module.run()
-    print(f"\nAll steps finished in {time.time() - t0:.0f} s.")
-    print(f"Results: {config.OUTPUT_DIR}")
-    print(f"Dashboard: {os.path.join(config.DOCS_DIR, 'index.html')}")
+        t = time.time()
+        print(f"\n[{i}/{len(STEPS)}] {label}")
+        module.run()
+        print(f"   done in {time.time() - t:.0f}s")
+    print(f"\nAll steps finished in {(time.time() - t0) / 60:.1f} minutes. Open docs/index.html to view the dashboard.")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()
