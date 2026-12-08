@@ -1,116 +1,86 @@
-"""
-Step 6 - Hypothesis testing (5% significance level).
-
-H1  Average customer spending differs significantly across segments.   One-way ANOVA
-H2  Purchase frequency is positively related to customer value.        Pearson correlation
-H3  The top 20% of customers contribute at least 70% of revenue.       Bootstrap confidence interval
-H4  Some product pairs are bought together more often than chance.     Chi-square test per rule
-
-H2 uses past frequency (before the cut-off date) and future spend (after it),
-so the test is not circular.
-"""
-import math
-from collections import defaultdict
+"""Step 6 - Hypothesis tests H1-H4 at the 5% level (SciPy)."""
+import numpy as np
+import pandas as pd
+from scipy import stats
 
 import config
-from retail import utils
-from retail.stats import anova_oneway, bootstrap_ci, chi_square_2x2, pearson
+from retail.utils import load_clean, save_csv
 
 
-def top_share(values, top=0.20):
-    s = sorted(values, reverse=True)
-    k = max(1, int(round(top * len(s))))
-    total = sum(s)
-    return sum(s[:k]) / total if total else 0.0
-
-
-def fmt_p(p):
-    return "< 0.0001" if p < 0.0001 else f"{p:.4f}"
+def decision(ok):
+    return "Supported" if ok else "Not supported"
 
 
 def run():
-    utils.ensure_dirs()
-    alpha = config.ALPHA
-    seg_path = utils.out_path("03_customer_segments.csv")
-    cal_path = utils.out_path("05_calibration_holdout.csv")
-    rules_path = utils.out_path("04_association_rules.csv")
-    for p, s in ((seg_path, "step 3"), (rules_path, "step 4"), (cal_path, "step 5")):
-        utils.require(p, s)
-    seg = utils.read_csv(seg_path)
-    results = []
+    seg = pd.read_csv(f"{config.OUTPUT_DIR}/03_customer_segments.csv")
+    rows = []
 
-    # ---------------------------------------------------------------- H1
-    groups = defaultdict(list)
-    for r in seg:
-        groups[r["segment"]].append(math.log1p(float(r["monetary"])))
-    a = anova_oneway(groups)
-    ok = a["p"] < alpha
-    results.append(["H1", "Average customer spending differs significantly across customer segments.",
-                    "One-way ANOVA on log(spend)",
-                    f'F({a["df_between"]}, {a["df_within"]}) = {a["F"]:.2f}; eta-squared = {a["eta_squared"]:.3f}',
-                    fmt_p(a["p"]), "Supported (H0 rejected)" if ok else "Not supported (H0 not rejected)",
-                    f'Segments explain {a["eta_squared"]:.0%} of the variation in customer spending.'])
+    # H1: average spending differs across segments (one-way ANOVA on log spend)
+    groups = [np.log1p(g["monetary"].values) for _, g in seg.groupby("segment")]
+    f, p = stats.f_oneway(*groups)
+    allv = np.concatenate(groups)
+    ss_b = sum(len(g) * (g.mean() - allv.mean()) ** 2 for g in groups)
+    ss_t = ((allv - allv.mean()) ** 2).sum()
+    df_b, df_w = len(groups) - 1, len(allv) - len(groups)
+    rows.append({"hypothesis": "H1", "test": "One-way ANOVA on log(spend) across segments",
+                 "statistic": f"F({df_b}, {df_w}) = {f:.2f}; eta2 = {ss_b / ss_t:.3f}", "p_value": p,
+                 "decision": decision(p < config.ALPHA)})
 
-    # ---------------------------------------------------------------- H2
-    cal = utils.read_csv(cal_path)
-    xs = [math.log1p(float(r["calibration_frequency"])) for r in cal]
-    ys = [math.log1p(float(r["holdout_spend"])) for r in cal]
-    pr = pearson(xs, ys)
-    ok = pr["p_one_sided"] < alpha and pr["r"] > 0
-    results.append(["H2", "Purchase frequency is positively related to customer value (future spend).",
-                    "Pearson correlation (one-sided), log scale",
-                    f'r = {pr["r"]:.3f}; t({pr["df"]}) = {pr["t"]:.2f}; n = {pr["n"]:,}',
-                    fmt_p(pr["p_one_sided"]), "Supported (H0 rejected)" if ok else "Not supported (H0 not rejected)",
-                    "Customers who bought more often in the past spend more in the following period."
-                    if ok else "Past frequency does not significantly predict future spend."])
+    # H2: past frequency (before cut-off) is positively related to future spend (after it)
+    tf = pd.read_csv(f"{config.OUTPUT_DIR}/05_training_features.csv")
+    r, p = stats.pearsonr(tf["frequency"], tf["future_spend"], alternative="greater")
+    n = len(tf)
+    t = r * np.sqrt((n - 2) / (1 - r * r))
+    rows.append({"hypothesis": "H2", "test": "Pearson correlation: past frequency vs future spend (one-sided)",
+                 "statistic": f"r = {r:.3f}; t = {t:.2f}; n = {n}", "p_value": p,
+                 "decision": decision(r > 0 and p < config.ALPHA)})
 
-    # ---------------------------------------------------------------- H3
-    spend = [float(r["monetary"]) for r in seg]
-    est, lo, _ = bootstrap_ci(spend, top_share, runs=config.BOOTSTRAP_RUNS, alpha=2 * alpha,
-                              seed=config.RANDOM_SEED)
-    ok = lo >= config.PARETO_THRESHOLD
-    results.append(["H3", f"The top 20% of customers contribute at least {config.PARETO_THRESHOLD:.0%} of total revenue.",
-                    f"Pareto analysis with bootstrap ({config.BOOTSTRAP_RUNS:,} resamples)",
-                    f"Top-20% share = {est:.1%}; 95% lower bound = {lo:.1%}",
-                    "-", "Supported" if ok else "Not supported",
-                    f"The top fifth of customers generate {est:.0%} of revenue."])
+    # H3: top 20% of customers give at least 70% of revenue (bootstrap lower bound)
+    spend = seg["monetary"].values
+    rng = np.random.default_rng(config.RANDOM_SEED)
 
-    # ---------------------------------------------------------------- H4
-    rules = [r for r in utils.read_csv(rules_path) if "|" not in r["antecedent_codes"]
-             and "|" not in r["consequent_codes"]]
-    tested = []
-    seen_pairs = set()
-    for r in rules:
-        pair = frozenset((r["antecedent_codes"], r["consequent_codes"]))
-        if pair in seen_pairs:
-            continue
-        seen_pairs.add(pair)
-        chi2, p = chi_square_2x2(int(r["total_baskets"]), int(r["baskets_with_antecedent"]),
-                                 int(r["baskets_with_consequent"]), int(r["baskets_with_both"]))
-        tested.append((r, chi2, p))
-    m = len(tested)
-    bonf = alpha / m if m else alpha
-    sig = [t for t in tested if t[2] < bonf]
-    utils.write_csv(utils.out_path("06_rule_chi_square.csv"),
-                    ["antecedent", "consequent", "lift", "chi_square", "p_value", "significant_after_bonferroni"],
-                    [[t[0]["antecedent"], t[0]["consequent"], t[0]["lift"], round(t[1], 2), f"{t[2]:.3g}",
-                      "Yes" if t[2] < bonf else "No"] for t in tested])
-    ok = len(sig) > 0
-    results.append(["H4", "Certain product pairs are purchased together more often than expected by chance.",
-                    "Chi-square test of independence (2x2) per product pair, Bonferroni-corrected",
-                    f"{len(sig)} of {m} pairs significant (threshold p < {bonf:.2g})",
-                    fmt_p(min((t[2] for t in tested), default=1.0)),
-                    "Supported (H0 rejected)" if ok else "Not supported (H0 not rejected)",
-                    f"{len(sig)} product pairs show a genuine buying association." if ok
-                    else "No product pair shows a significant association."])
+    def top_share(v):
+        v = np.sort(v)[::-1]
+        return v[: int(round(0.2 * len(v)))].sum() / v.sum()
+    share = top_share(spend)
+    boots = [top_share(rng.choice(spend, len(spend), replace=True)) for _ in range(config.BOOTSTRAP_RUNS)]
+    low = float(np.percentile(boots, 2.5))
+    rows.append({"hypothesis": "H3", "test": "Top-20% revenue share, bootstrap (1,000 resamples)",
+                 "statistic": f"share = {share:.1%}; lower 95% bound = {low:.1%}", "p_value": None,
+                 "decision": decision(low >= config.PARETO_THRESHOLD)})
 
-    utils.write_csv(utils.out_path("06_hypothesis_tests.csv"),
-                    ["hypothesis", "statement", "test", "result", "p_value", "decision", "interpretation"],
-                    results)
-    for r in results:
-        print(f"   {r[0]}: {r[5]:<32} {r[3]}")
+    # H4: product pairs bought together more often than chance (chi-square, Bonferroni)
+    rules = pd.read_csv(f"{config.OUTPUT_DIR}/04_association_rules.csv", dtype=str)
+    pairs = rules[~rules["antecedent"].str.contains(r"\+") & ~rules["consequent"].str.contains(r"\+")]
+    pairs = {tuple(sorted(x)) for x in zip(pairs["antecedent"], pairs["consequent"])}
+    df = load_clean()
+    baskets = df.groupby("Invoice")["StockCode"].apply(set)
+    N = len(baskets)
+    chi_rows = []
+    for a, b in sorted(pairs):
+        has_a = baskets.apply(lambda s: a in s)
+        has_b = baskets.apply(lambda s: b in s)
+        n_ab = int((has_a & has_b).sum())
+        n_a, n_b = int(has_a.sum()), int(has_b.sum())
+        table = [[n_ab, n_a - n_ab], [n_b - n_ab, N - n_a - n_b + n_ab]]
+        chi2, pv, _, _ = stats.chi2_contingency(table, correction=False)
+        chi_rows.append({"product_a": a, "product_b": b, "baskets_both": n_ab, "chi_square": round(chi2, 2),
+                         "p_value": pv})
+    chi = pd.DataFrame(chi_rows)
+    if len(chi):
+        threshold = config.ALPHA / len(chi)                 # Bonferroni: alpha / number of pairs
+        chi["significant_bonferroni"] = chi["p_value"] < threshold
+        sig = int(chi["significant_bonferroni"].sum())
+        min_p = float(chi["p_value"].min())                  # strongest pair, reported as the p-value
+    else:
+        sig, min_p = 0, None
+    save_csv(chi, "06_rule_chi_square.csv")
+    # H0 is rejected for the hypothesis as a whole when at least one pair is significant after correction
+    rows.append({"hypothesis": "H4", "test": "Chi-square per product pair, Bonferroni-corrected",
+                 "statistic": f"{sig} of {len(chi)} pairs significant", "p_value": min_p,
+                 "decision": decision(sig > 0)})
 
-
-if __name__ == "__main__":
-    with utils.Timer("Step 6: hypothesis testing"):
-        run()
+    res = pd.DataFrame(rows)
+    save_csv(res, "06_hypothesis_tests.csv")
+    for r in rows:
+        print(f"     {r['hypothesis']}: {r['statistic']} -> {r['decision']}")

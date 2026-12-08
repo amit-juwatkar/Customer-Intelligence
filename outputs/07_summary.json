@@ -1,0 +1,11 @@
+{
+  "customers": 5852,
+  "rule_backed_share_pct": 72.5,
+  "upsell_share_pct": 43.6,
+  "hybrid_hit_rate_at_3": 0.2358,
+  "popularity_hit_rate_at_3": 0.1588,
+  "customers_tested": 2494,
+  "rules_used_in_test": 539,
+  "hybrid_weight_cf": 0.6,
+  "hybrid_weight_rules": 0.4
+}

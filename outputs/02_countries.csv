@@ -1,42 +1,42 @@
-rank,country,revenue,revenue_share,customers
-1,United Kingdom,14288758.75,83.71%,5334
-2,EIRE,586626.08,3.44%,3
-3,Netherlands,549773.41,3.22%,22
-4,Germany,383289.0,2.25%,107
-5,France,309403.16,1.81%,93
-6,Australia,167800.01,0.98%,15
-7,Spain,97766.75,0.57%,38
-8,Switzerland,93400.94,0.55%,22
-9,Sweden,86045.14,0.50%,19
-10,Denmark,67422.69,0.40%,12
-11,Belgium,56993.17,0.33%,29
-12,Portugal,46609.52,0.27%,23
-13,Channel Islands,44030.33,0.26%,13
-14,Japan,43023.91,0.25%,10
-15,Norway,38575.36,0.23%,12
-16,Italy,28937.5,0.17%,17
-17,Finland,25180.1,0.15%,13
-18,Cyprus,24484.26,0.14%,11
-19,Austria,20297.01,0.12%,13
-20,Greece,18711.19,0.11%,5
-21,Singapore,13158.16,0.08%,1
-22,Israel,10415.24,0.06%,4
-23,Poland,10214.29,0.06%,6
-24,United Arab Emirates,8897.19,0.05%,4
-25,Unspecified,8607.35,0.05%,6
-26,USA,7920.01,0.05%,8
-27,Iceland,4921.53,0.03%,1
-28,Lithuania,4892.68,0.03%,1
-29,Malta,4757.34,0.03%,2
-30,Canada,4332.1,0.03%,5
-31,Thailand,3070.54,0.02%,1
-32,RSA,1933.74,0.01%,2
-33,Lebanon,1693.88,0.01%,1
-34,Brazil,1411.87,0.01%,2
-35,Bahrain,1354.37,0.01%,2
-36,European Community,1159.25,0.01%,1
-37,Korea,1118.51,0.01%,2
-38,Czech Republic,786.74,0.00%,1
-39,West Indies,536.41,0.00%,1
-40,Saudi Arabia,145.92,0.00%,1
-41,Nigeria,112.57,0.00%,1
+Country,revenue,customers,orders,share_of_revenue_pct
+United Kingdom,14288758.75,5334,33361,83.71
+EIRE,586626.08,3,528,3.44
+Netherlands,549773.41,22,216,3.22
+Germany,383289.0,107,753,2.25
+France,309403.16,93,590,1.81
+Australia,167800.01,15,89,0.98
+Spain,97766.75,38,144,0.57
+Switzerland,93400.94,22,82,0.55
+Sweden,86045.14,19,98,0.5
+Denmark,67422.69,12,42,0.4
+Belgium,56993.17,29,143,0.33
+Portugal,46609.52,23,83,0.27
+Channel Islands,44030.33,13,54,0.26
+Japan,43023.91,10,33,0.25
+Norway,38575.36,12,39,0.23
+Italy,28937.5,17,59,0.17
+Finland,25180.1,13,54,0.15
+Cyprus,24484.26,11,35,0.14
+Austria,20297.01,13,40,0.12
+Greece,18711.19,5,18,0.11
+Singapore,13158.16,1,8,0.08
+Israel,10415.24,4,7,0.06
+Poland,10214.29,6,28,0.06
+United Arab Emirates,8897.19,4,9,0.05
+Unspecified,8607.35,6,16,0.05
+USA,7920.01,8,16,0.05
+Iceland,4921.53,1,8,0.03
+Lithuania,4892.68,1,6,0.03
+Malta,4757.34,2,7,0.03
+Canada,4332.1,5,7,0.03
+Thailand,3070.54,1,2,0.02
+RSA,1933.74,2,2,0.01
+Lebanon,1693.88,1,1,0.01
+Brazil,1411.87,2,2,0.01
+Bahrain,1354.37,2,4,0.01
+European Community,1159.25,1,3,0.01
+Korea,1118.51,2,2,0.01
+Czech Republic,786.74,1,2,0.0
+West Indies,536.41,1,1,0.0
+Saudi Arabia,145.92,1,1,0.0
+Nigeria,112.57,1,1,0.0

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Intelligence Dashboard – Online Retail</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root { --red:#B91C1C; --ink:#111827; --muted:#6B7280; --line:#E5E7EB; --bg:#F9FAFB; --card:#FFFFFF; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: "Segoe UI", Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--red); color:#fff; padding:18px 28px; }
+  header h1 { margin:0; font-size:22px; }
+  header p { margin:4px 0 0; opacity:.9; font-size:13px; }
+  .bar { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line);
+         display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; padding:10px 28px; }
+  .tabs button { border:0; background:none; padding:8px 10px; font-size:14px; cursor:pointer; color:var(--muted);
+                 border-bottom:3px solid transparent; }
+  .tabs button.on { color:var(--red); border-bottom-color:var(--red); font-weight:600; }
+  .filters { margin-left:auto; display:flex; gap:12px; font-size:13px; align-items:center; }
+  select, input { font-size:13px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; }
+  main { padding:20px 28px 40px; max-width:1400px; margin:auto; }
+  section { display:none; } section.on { display:block; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:16px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .kpi b { display:block; font-size:22px; color:var(--red); }
+  .kpi span { font-size:12px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(480px,1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow:auto; }
+  .card h3 { margin:0 0 8px; font-size:15px; }
+  .note { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  table { border-collapse:collapse; width:100%; font-size:12.5px; }
+  th { text-align:left; background:#FEF2F2; color:var(--red); padding:6px 8px; position:sticky; top:0; }
+  td { padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .plot { height:340px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px; background:#EEF2FF; color:#3730A3; }
+  .pill.Upsell { background:#ECFDF5; color:#047857; }
+  .offer { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; }
+  footer { text-align:center; font-size:12px; color:var(--muted); padding:20px; }
+  a { color:var(--red); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <p id="subtitle"></p>
+</header>
+<div class="bar">
+  <nav class="tabs" id="tabs"></nav>
+  <div class="filters">
+    <label>Segment <select id="fSeg"></select></label>
+    <label>Country <select id="fCountry"></select></label>
+  </div>
+</div>
+<main>
+  <section id="sales">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid">
+      <div class="card"><h3>Monthly revenue (£)</h3><div id="pRevenue" class="plot"></div></div>
+      <div class="card"><h3>Active customers per month</h3><div id="pCustomers" class="plot"></div></div>
+      <div class="card"><h3>Top 10 products by revenue (£)</h3><div id="pProducts" class="plot"></div>
+        <p class="note">Follows the country filter.</p></div>
+      <div class="card"><h3>Revenue by country (£, top 10)</h3><div id="pCountries" class="plot"></div></div>
+    </div>
+  </section>
+
+  <section id="segments">
+    <div class="grid">
+      <div class="card"><h3>Customer share vs revenue share by segment</h3><div id="pSegShare" class="plot"></div></div>
+      <div class="card"><h3>Choosing the number of segments (elbow and silhouette)</h3><div id="pElbow" class="plot"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Segment profiles</h3><div id="tSegments"></div>
+      <p class="note">RFM measures, log-transformed and standardised, clustered with K-means (k-means++).</p></div>
+  </section>
+
+  <section id="basket">
+    <div class="kpis" id="basketKpis"></div>
+    <div class="grid">
+      <div class="card"><h3>Top 10 product pairs by lift</h3><div id="pLift" class="plot"></div></div>
+      <div class="card"><h3>Most frequent bundles</h3><div id="tBundles"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Top association rules</h3><div id="tRules"></div></div>
+  </section>
+
+  <section id="value">
+    <div class="kpis" id="valueKpis"></div>
+    <div class="grid">
+      <div class="card"><h3>Model comparison on held-out customers</h3><div id="pModels" class="plot"></div>
+        <div id="tModels"></div></div>
+      <div class="card"><h3>Predicted vs actual six-month spend by decile</h3><div id="pDeciles" class="plot"></div></div>
+      <div class="card"><h3>What drives future spend (feature importance)</h3><div id="pImportance" class="plot"></div></div>
+      <div class="card"><h3>Average predicted six-month spend by segment (£)</h3><div id="pPredSeg" class="plot"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>CLV ranking: top 20 customers by predicted six-month spend</h3><div id="tClv"></div></div>
+  </section>
+
+  <section id="recs">
+    <div class="kpis" id="recKpis"></div>
+    <div class="grid">
+      <div class="card"><h3>Look up a customer</h3>
+        <input id="lookup" placeholder="Customer ID, e.g. 12347"> <button id="go">Show offers</button>
+        <div id="lookupOut"></div></div>
+      <div class="card"><h3>Recommendation accuracy (hit rate@3, next six months)</h3><div id="pHit" class="plot"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Segment-wise cross-selling and upselling strategy</h3><div id="tStrategy"></div></div>
+    <div class="card" style="margin-top:16px"><h3>Top-priority customers and their offers</h3><div id="tTopCust"></div></div>
+  </section>
+
+  <section id="tests">
+    <div class="card"><h3>Hypothesis tests (α = 0.05)</h3><div id="tHyp"></div></div>
+    <div class="card" style="margin-top:16px"><h3>Data and method</h3><div id="method"></div></div>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script>
+const D = /*__DATA__*/null;
+const RED = "#B91C1C", BLUE = "#1D4ED8", GREY = "#9CA3AF";
+const fmt = (v, d=0) => v == null || isNaN(v) ? "–" : Number(v).toLocaleString("en-GB", {maximumFractionDigits:d, minimumFractionDigits:d});
+const gbp = (v) => "£" + fmt(v);
+const pct = (v, d=1) => fmt(v, d) + "%";
+const layout = (extra={}) => Object.assign({margin:{l:60,r:20,t:10,b:50}, font:{family:"Segoe UI, Arial", size:12},
+  paper_bgcolor:"#fff", plot_bgcolor:"#fff", xaxis:{gridcolor:"#F3F4F6"}, yaxis:{gridcolor:"#F3F4F6"}}, extra);
+const plot = (id, traces, extra) => Plotly.react(id, traces, layout(extra), {displayModeBar:false, responsive:true});
+const state = {segment:"All", country:"All"};
+
+function table(id, rows, cols) {
+  const head = cols.map(c => `<th>${c[0]}</th>`).join("");
+  const body = rows.map(r => "<tr>" + cols.map(c => `<td>${c[2] ? c[2](r[c[1]], r) : (r[c[1]] ?? "")}</td>`).join("") + "</tr>").join("");
+  document.getElementById(id).innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+function kpis(id, items) {
+  document.getElementById(id).innerHTML = items.map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+}
+const custF = () => D.customers.filter(c => (state.segment === "All" || c.segment === state.segment) &&
+                                          (state.country === "All" || c.country === state.country));
+const cubeF = () => D.cube.filter(r => (state.segment === "All" || r.segment === state.segment) &&
+                                      (state.country === "All" || r.Country === state.country));
+function sumBy(rows, key, val) { const m = {}; rows.forEach(r => m[r[key]] = (m[r[key]] || 0) + r[val]); return m; }
+
+function drawSales() {
+  const cube = cubeF(), cust = custF();
+  const rev = cube.reduce((a, r) => a + r.revenue, 0), ord = cube.reduce((a, r) => a + r.orders, 0);
+  kpis("kpis", [[gbp(rev), "Revenue"], [fmt(ord), "Orders"], [fmt(cust.length), "Customers"],
+                [gbp(ord ? rev / ord : 0), "Average order value"], [fmt(D.kpis.products), "Products (all data)"],
+                [D.kpis.peak_month, "Peak month (all data)"]]);
+  const m = sumBy(cube, "Month", "revenue"), months = Object.keys(m).sort();
+  plot("pRevenue", [{x: months, y: months.map(k => m[k]), type:"scatter", mode:"lines+markers", line:{color:RED}}]);
+  const mc = sumBy(cube, "Month", "customers");
+  plot("pCustomers", [{x: months, y: months.map(k => mc[k]), type:"bar", marker:{color:BLUE}}]);
+  const tp = D.top_products.filter(r => r.Country === (state.country === "All" ? "All" : state.country)).slice(0, 10).reverse();
+  plot("pProducts", [{x: tp.map(r => r.Revenue), y: tp.map(r => r.Description.slice(0, 32)), type:"bar", orientation:"h",
+       marker:{color:RED}}], {margin:{l:230,r:20,t:10,b:40}});
+  const cr = sumBy(cube, "Country", "revenue");
+  const top = Object.entries(cr).sort((a, b) => b[1] - a[1]).slice(0, 10).reverse();
+  plot("pCountries", [{x: top.map(t => t[1]), y: top.map(t => t[0]), type:"bar", orientation:"h", marker:{color:BLUE}}],
+       {margin:{l:130,r:20,t:10,b:40}, xaxis:{type:"log", title:"£ (log scale)"}});
+}
+
+function drawSegments() {
+  const cust = D.customers.filter(c => state.country === "All" || c.country === state.country);
+  const segs = D.segment_profile.map(s => s.segment);
+  const n = cust.length, tot = cust.reduce((a, c) => a + c.monetary, 0);
+  const rows = segs.map(s => {
+    const g = cust.filter(c => c.segment === s), r = g.reduce((a, c) => a + c.monetary, 0);
+    const avg = (k) => g.length ? g.reduce((a, c) => a + c[k], 0) / g.length : 0;
+    return {segment:s, customers:g.length, pc: n ? g.length / n * 100 : 0, revenue:r, pr: tot ? r / tot * 100 : 0,
+            rec:avg("recency"), ord:avg("frequency"), spend:avg("monetary")};
+  });
+  const op = (s) => state.segment === "All" || state.segment === s ? 1 : 0.3;
+  plot("pSegShare", [
+    {x: segs, y: rows.map(r => r.pc), name:"% of customers", type:"bar", marker:{color:BLUE, opacity: segs.map(op)}},
+    {x: segs, y: rows.map(r => r.pr), name:"% of revenue", type:"bar", marker:{color:RED, opacity: segs.map(op)}}],
+    {barmode:"group", legend:{orientation:"h", y:1.12}});
+  plot("pElbow", [
+    {x: D.elbow.map(e => e.k), y: D.elbow.map(e => e.sse), name:"SSE", mode:"lines+markers", line:{color:RED}},
+    {x: D.elbow.map(e => e.k), y: D.elbow.map(e => e.silhouette), name:"Silhouette", mode:"lines+markers",
+     yaxis:"y2", line:{color:BLUE}}],
+    {xaxis:{title:"Number of segments (k)"}, yaxis:{title:"SSE"}, yaxis2:{title:"Silhouette", overlaying:"y", side:"right"},
+     legend:{orientation:"h", y:1.12}, margin:{l:70,r:60,t:10,b:50}});
+  table("tSegments", rows, [["Segment","segment"],["Customers","customers",v=>fmt(v)],["% customers","pc",v=>pct(v)],
+    ["Revenue (£)","revenue",v=>fmt(v)],["% revenue","pr",v=>pct(v)],["Avg recency (days)","rec",v=>fmt(v)],
+    ["Avg orders","ord",v=>fmt(v,1)],["Avg spend (£)","spend",v=>fmt(v)]]);
+}
+
+function drawBasket() {
+  const b = D.basket;
+  kpis("basketKpis", [[fmt(b.baskets), "Baskets analysed"], [fmt(b.rules), "Rules found"],
+    [pct(b.min_support * 100, 0) + " / " + pct(b.min_confidence * 100, 0), "Min support / confidence"],
+    [fmt(b.min_lift, 1), "Minimum lift"], [fmt(b.max_lift, 1), "Strongest lift"]]);
+  const seen = new Set(), pairs = [];
+  D.rules.forEach(r => { if (r.antecedent.includes("+") || r.consequent.includes("+")) return;
+    const k = [r.antecedent, r.consequent].sort().join("|"); if (!seen.has(k)) { seen.add(k); pairs.push(r); } });
+  const top = pairs.slice(0, 10).reverse();
+  plot("pLift", [{x: top.map(r => r.lift), y: top.map(r => r.antecedent_name.slice(0, 20) + " → " + r.consequent_name.slice(0, 20)),
+       type:"bar", orientation:"h", marker:{color:RED}}], {margin:{l:300,r:20,t:10,b:40}});
+  table("tBundles", D.bundles, [["Products bought together","products"],["Baskets","baskets",v=>fmt(v)],["Support","support",v=>pct(v*100,2)]]);
+  table("tRules", D.rules, [["If the basket contains","antecedent_name"],["It also tends to contain","consequent_name"],
+    ["Support","support",v=>pct(v*100,2)],["Confidence","confidence",v=>pct(v*100,1)],["Lift","lift",v=>fmt(v,2)]]);
+}
+
+function drawValue() {
+  const cust = custF(), totPred = cust.reduce((a, c) => a + c.predicted_6m_spend, 0);
+  const tier = (t) => cust.filter(c => c.value_tier === t);
+  const share = (t) => totPred ? tier(t).reduce((a, c) => a + c.predicted_6m_spend, 0) / totPred * 100 : 0;
+  const best = D.models.find(m => m.selected) || D.models[0];
+  const base = D.models.find(m => m.model.startsWith("Baseline"));
+  kpis("valueKpis", [[best.model, "Selected model"], [fmt(best.r2, 2) + " vs " + fmt(base.r2, 2), "R² vs baseline"],
+    [gbp(best.mae) + " vs " + gbp(base.mae), "MAE vs baseline"], [pct(share("High")), "Predicted spend from High tier"],
+    [gbp(cust.length ? cust.reduce((a, c) => a + c.historical_clv, 0) / cust.length : 0), "Average historical CLV"]]);
+  plot("pModels", [{x: D.models.map(m => m.model), y: D.models.map(m => m.r2), type:"bar",
+       marker:{color: D.models.map(m => m.selected ? RED : (m.model.startsWith("Baseline") ? GREY : BLUE))}}],
+       {yaxis:{title:"R²"}});
+  table("tModels", D.models, [["Model","model"],["R²","r2",v=>fmt(v,3)],["MAE (£)","mae",v=>fmt(v)],["RMSE (£)","rmse",v=>fmt(v)]]);
+  plot("pDeciles", [{x: D.deciles.map(d => d.decile), y: D.deciles.map(d => d.pred), name:"Predicted", type:"bar", marker:{color:BLUE}},
+                    {x: D.deciles.map(d => d.decile), y: D.deciles.map(d => d.actual), name:"Actual", type:"bar", marker:{color:RED}}],
+       {barmode:"group", legend:{orientation:"h", y:1.12}, yaxis:{title:"£ per customer"}});
+  const imp = D.importance.slice().reverse();
+  plot("pImportance", [{x: imp.map(i => i.importance), y: imp.map(i => i.feature), type:"bar", orientation:"h", marker:{color:RED}}],
+       {margin:{l:190,r:20,t:10,b:40}});
+  const segs = D.segment_profile.map(s => s.segment);
+  const avg = segs.map(s => { const g = cust.filter(c => c.segment === s); return g.length ? g.reduce((a, c) => a + c.predicted_6m_spend, 0) / g.length : 0; });
+  plot("pPredSeg", [{x: segs, y: avg, type:"bar", marker:{color:BLUE}}], {yaxis:{title:"£ per customer"}});
+  const ranked = cust.slice().sort((a, b) => b.predicted_6m_spend - a.predicted_6m_spend).slice(0, 20)
+    .map((c, i) => ({...c, _rank: i + 1}));
+  table("tClv", ranked, [["Rank", "_rank"], ["Customer", "CustomerID"], ["Segment", "segment"],
+    ["Tier", "value_tier"], ["Historical CLV", "historical_clv", v => gbp(v)],
+    ["Predicted 6-month spend", "predicted_6m_spend", v => gbp(v)]]);
+}
+
+function offersHtml(c) {
+  let h = `<p><b>Customer ${c.CustomerID}</b> · ${c.segment} · ${c.value_tier} tier · ${c.country}<br>
+           Predicted six-month spend ${gbp(c.predicted_6m_spend)} · priority #${fmt(c.priority)}</p>`;
+  for (let i = 1; i <= 3; i++) if (c["offer_" + i]) h += `<div class="offer"><span class="pill ${c["offer_" + i + "_type"]}">${c["offer_" + i + "_type"]}</span>
+      <b>${c["offer_" + i]}</b><div class="note">${c["offer_" + i + "_reason"]}</div></div>`;
+  return h;
+}
+function drawRecs() {
+  const r = D.recommender, cust = custF();
+  kpis("recKpis", [[pct(r.hybrid_hit_rate_at_3 * 100), "Hit rate@3, AI engine"], [pct(r.popularity_hit_rate_at_3 * 100), "Hit rate@3, popularity baseline"],
+    [pct(r.rule_backed_share_pct), "Customers with a rule-backed offer"], [pct(r.upsell_share_pct), "Customers with an upsell offer"],
+    [fmt(cust.length), "Customers in filter"]]);
+  plot("pHit", [{y: D.recommender_eval.map(e => e.method), x: D.recommender_eval.map(e => e.hit_rate_at_3 * 100), type:"bar", orientation:"h",
+       marker:{color: D.recommender_eval.map(e => e.method.startsWith("Hybrid") ? RED : GREY)}}],
+       {margin:{l:220,r:20,t:10,b:40}, xaxis:{title:"Customers with a hit (%)"}});
+  table("tStrategy", D.strategy.filter(s => state.segment === "All" || s.segment === state.segment),
+    [["Segment","segment"],["Customers","customers",v=>fmt(v)],["% revenue","pct_revenue",v=>pct(v)],
+     ["Avg predicted spend (£)","avg_predicted_6m_spend",v=>fmt(v)],["Strategy","strategy"],["Recommended action","recommended_action"],
+     ["Best cross-sell rule","best_cross_sell_rule"],["Upsell share","upsell_share_pct",v=>pct(v)]]);
+  table("tTopCust", cust.slice().sort((a, b) => a.priority - b.priority).slice(0, 25),
+    [["Priority","priority"],["Customer","CustomerID"],["Segment","segment"],["Tier","value_tier"],
+     ["Offer 1","offer_1"],["Offer 2","offer_2"],["Offer 3","offer_3",(v, r) => v ? `${v} <span class="pill ${r.offer_3_type}">${r.offer_3_type}</span>` : ""]]);
+}
+
+function drawTests() {
+  table("tHyp", D.hypotheses, [["No.","hypothesis"],["Test","test"],["Result","statistic"],
+    ["p-value","p_value",v=>v == null ? "–" : (v < 0.0001 ? "< 0.0001" : fmt(v,4))],["Decision","decision"]]);
+  const k = D.kpis, c = D.clv;
+  document.getElementById("method").innerHTML = `<p>Data: <a href="${D.meta.dataset}">UCI Online Retail II</a>, ${k.period_start} to ${k.period_end}.
+    Cleaning removed cancellations, missing customer IDs, invalid quantities and prices, non-product codes and duplicates.</p>
+    <p>Segmentation: RFM + K-means (k = ${D.segmentation.k}, silhouette ${fmt(D.segmentation.silhouette, 2)}).
+    Market basket: Apriori (${D.basket.engine}), support ≥ ${pct(D.basket.min_support * 100, 0)}, confidence ≥ ${pct(D.basket.min_confidence * 100, 0)}, lift ≥ ${D.basket.min_lift}.</p>
+    <p>Customer value: behaviour up to ${c.cutoff_date} predicts spend to ${c.end_date}; linear regression, random forest and gradient
+    boosting (scikit-learn) compared on ${fmt(c.test_customers)} held-out customers; ${c.selected_model} selected.</p>
+    <p>AI cross-sell and upsell engine: item-based collaborative filtering blended with association rules; upsell to a higher-priced
+    item in the customer's favourite product group. Tested by hit rate@3 on purchases made after the cut-off date.</p>
+    <p>Code: <a href="${D.meta.github}">${D.meta.github}</a></p>`;
+}
+
+function drawAll() { drawSales(); drawSegments(); drawBasket(); drawValue(); drawRecs(); drawTests(); }
+
+(function init() {
+  document.getElementById("title").textContent = D.meta.title;
+  document.getElementById("subtitle").textContent = `Customer intelligence dashboard · ${D.kpis.period_start} to ${D.kpis.period_end} · UCI Online Retail II`;
+  document.getElementById("footer").innerHTML = `${D.meta.author} · ${D.meta.institute} · <a href="${D.meta.github}">Source code on GitHub</a>`;
+  const tabs = [["sales","Sales overview"],["segments","Customer segments"],["basket","Product associations"],
+                ["value","Customer value"],["recs","Recommendations"],["tests","Tests and method"]];
+  const nav = document.getElementById("tabs");
+  tabs.forEach(([id, label], i) => { const b = document.createElement("button"); b.textContent = label; b.dataset.id = id;
+    if (!i) b.classList.add("on"); nav.appendChild(b); });
+  document.getElementById("sales").classList.add("on");
+  nav.addEventListener("click", e => { if (!e.target.dataset.id) return;
+    nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === e.target));
+    document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === e.target.dataset.id));
+    window.dispatchEvent(new Event("resize")); });
+  const segs = ["All", ...D.segment_profile.map(s => s.segment)];
+  const countries = ["All", ...[...new Set(D.customers.map(c => c.country))].sort()];
+  const fill = (id, opts) => document.getElementById(id).innerHTML = opts.map(o => `<option>${o}</option>`).join("");
+  fill("fSeg", segs); fill("fCountry", countries);
+  document.getElementById("fSeg").onchange = e => { state.segment = e.target.value; drawAll(); };
+  document.getElementById("fCountry").onchange = e => { state.country = e.target.value; drawAll(); };
+  const look = () => { const id = Number(document.getElementById("lookup").value.trim());
+    const c = D.customers.find(x => x.CustomerID === id);
+    document.getElementById("lookupOut").innerHTML = c ? offersHtml(c) : "<p class='note'>Customer not found.</p>"; };
+  document.getElementById("go").onclick = look;
+  document.getElementById("lookup").addEventListener("keydown", e => { if (e.key === "Enter") look(); });
+  drawAll();
+})();
+</script>
+</body>
+</html>

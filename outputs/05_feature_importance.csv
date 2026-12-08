@@ -1,0 +1,12 @@
+feature,importance
+Spend in last 180 days,0.2813
+Average spend per 6 months,0.2346
+Total spend,0.1756
+Spend in last 90 days,0.1177
+Distinct products,0.0403
+Average order value,0.0339
+Frequency (orders),0.0318
+Recency (days),0.0266
+Tenure (days),0.0231
+Orders in last 180 days,0.0219
+Orders in last 90 days,0.0132
