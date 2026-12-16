@@ -1,4 +1,4 @@
-"""Step 3 - RFM measures and K-means customer segmentation (Objectives 4, 5 and 6)."""
+"""Step 3 - RFM measures and K-means customer segmentation (Objective 2)."""
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans

@@ -1,4 +1,4 @@
-"""Step 5 - Historical CLV and machine-learning prediction of 6-month spend (Objectives 9 and 10).
+"""Step 5 - Historical CLV and machine-learning prediction of 6-month spend (Objective 4).
 
 Time-based design: behaviour up to a cut-off date (six months before the end of the
 data) is used to predict each customer's actual spend in the following six months.

@@ -1,4 +1,4 @@
-"""Step 4 - Market basket analysis with the Apriori algorithm (Objectives 7 and 8)."""
+"""Step 4 - Market basket analysis with the Apriori algorithm (Objective 3)."""
 from collections import Counter
 from itertools import combinations
 

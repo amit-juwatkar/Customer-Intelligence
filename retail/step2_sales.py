@@ -1,4 +1,4 @@
-"""Step 2 - Sales patterns by month, product and country (Objectives 2 and 3)."""
+"""Step 2 - Sales patterns by month, product and country (Objective 1)."""
 import pandas as pd
 
 from retail.utils import load_clean, save_csv, save_json, line_chart, barh_chart, COLOURS

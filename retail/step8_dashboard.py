@@ -1,4 +1,4 @@
-"""Step 8 - Interactive online dashboard (Objective 12).
+"""Step 8 - Interactive online dashboard (Objective 6).
 
 Writes docs/index.html: one self-contained page with the results embedded as JSON and
 charts drawn by Plotly.js in the browser. GitHub Pages serves it from the docs folder.

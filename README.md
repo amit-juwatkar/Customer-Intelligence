@@ -6,22 +6,23 @@ The project uses the UCI **Online Retail II** dataset (1,067,371 transactions of
 
 - **Live dashboard:** https://amit-juwatkar.github.io/Customer-Intelligence/
 - **Dataset:** https://archive.ics.uci.edu/dataset/502/online+retail+ii
+- **Project documents:** [Proposal](PROPOSAL.md) · [Objectives](OBJECTIVES.md) · [Expected outcomes](OUTCOMES.md)
 
 ## What the framework does
 
 | Step | Objectives | Technique | Main outputs |
 |---|---|---|---|
 | 1 Prepare | 1 | Six cleaning rules, each logged | `01_cleaning_log.csv`, clean data |
-| 2 Sales | 2–3 | Descriptive statistics, trends | `kpis.json`, monthly / product / country tables |
-| 3 Segments | 4–6 | RFM, log + standardise, K-means (k-means++), elbow and silhouette (scikit-learn) | `03_customer_segments.csv`, `03_segment_profile.csv` |
-| 4 Basket | 7–8 | Apriori, support / confidence / lift (mlxtend) | `04_association_rules.csv`, `04_frequent_bundles.csv` |
-| 5 Customer value | 9–10 | Historical CLV; ML spend prediction with linear regression, random forest and gradient boosting, compared with a baseline on held-out customers | `05_model_metrics.csv`, `05_customer_value.csv` |
+| 2 Sales | 1 | Descriptive statistics, trends | `kpis.json`, monthly / product / country tables |
+| 3 Segments | 2 | RFM, log + standardise, K-means (k-means++), elbow and silhouette (scikit-learn) | `03_customer_segments.csv`, `03_segment_profile.csv` |
+| 4 Basket | 3 | Apriori, support / confidence / lift (mlxtend) | `04_association_rules.csv`, `04_frequent_bundles.csv` |
+| 5 Customer value | 4 | Historical CLV; ML spend prediction with linear regression, random forest and gradient boosting, compared with a baseline on held-out customers | `05_model_metrics.csv`, `05_customer_value.csv` |
 | 6 Hypotheses | H1–H4 | ANOVA, Pearson, bootstrap, chi-square with Bonferroni correction (SciPy) | `06_hypothesis_tests.csv` |
-| 7 AI cross-sell and upsell | 11 | Item-based collaborative filtering blended with association rules, plus upsell within product groups; tested by hit rate@3 | `07_customer_recommendations.csv`, `07_recommender_eval.csv`, `07_segment_strategy.csv` |
-| 8 Dashboard | 12 | Interactive Plotly page with segment and country filters | `docs/index.html` |
+| 7 AI cross-sell and upsell | 5 | Item-based collaborative filtering blended with association rules, plus upsell within product groups; tested by hit rate@3 | `07_customer_recommendations.csv`, `07_recommender_eval.csv`, `07_segment_strategy.csv` |
+| 8 Dashboard | 6 | Interactive Plotly page with segment and country filters | `docs/index.html` |
 
 ### Time-based validation
-- **Cut-off date:** 10 June 2011, which is six months before the day after the last transaction (9 December 2011). The last six months of data form the test period.
+- **Cut-off date:** six months before the end of the data (9 June 2011).
 - **Spend prediction:** behaviour before the cut-off predicts each customer's spend in the following six months. Models are trained on 70% of customers and tested on the other 30%.
 - **Recommendations:** the hybrid weight is chosen on the six months *before* the cut-off. The engine is then tested on the six months *after* it, which were never used for tuning.
 - **Hit rate@3:** the share of customers who bought at least one of their three recommended new products.
@@ -53,6 +54,9 @@ Customer-Intelligence/
 ├── config.py              settings and assumptions
 ├── run_all.py             runs all eight steps in order
 ├── requirements.txt       Python libraries
+├── PROPOSAL.md            project proposal
+├── OBJECTIVES.md          objectives of the study
+├── OUTCOMES.md            expected outcomes and deliverables
 ├── retail/
 │   ├── utils.py           file and chart helpers
 │   ├── step1_prepare.py   ... step8_dashboard.py

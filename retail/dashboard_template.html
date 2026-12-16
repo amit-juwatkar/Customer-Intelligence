@@ -36,6 +36,30 @@
   .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px; background:#EEF2FF; color:#3730A3; }
   .pill.Upsell { background:#ECFDF5; color:#047857; }
   .offer { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; }
+  .lookup .note { margin:2px 0 12px; }
+  .lookup-form { display:grid; grid-template-columns:minmax(160px,220px) minmax(200px,1fr) auto; gap:12px; align-items:end; }
+  .field span { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .field input, .field select { width:100%; padding:8px 10px; font-size:14px; }
+  .btn { background:var(--red); color:#fff; border:0; border-radius:6px; padding:9px 18px; font-size:14px; cursor:pointer; }
+  .btn:hover { background:#991B1B; }
+  .empty { color:var(--muted); font-size:13px; text-align:center; padding:16px; margin:14px 0 0;
+           border:1px dashed var(--line); border-radius:8px; }
+  .profile { margin-top:16px; display:grid; grid-template-columns:minmax(260px,320px) 1fr; gap:16px; }
+  .profile-head { border:1px solid var(--line); border-radius:10px; padding:14px; background:var(--bg); }
+  .profile-head h4 { margin:0; font-size:18px; }
+  .profile-head .sub { font-size:12px; color:var(--muted); margin-top:2px; }
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:12px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .stat b { display:block; font-size:15px; }
+  .stat span { font-size:11px; color:var(--muted); }
+  .offers h4 { margin:0 0 8px; font-size:14px; }
+  .offer { display:grid; grid-template-columns:28px 1fr; gap:10px; align-items:start;
+           border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:8px; }
+  .offer-n { width:28px; height:28px; border-radius:50%; background:#FEF2F2; color:var(--red);
+             display:flex; align-items:center; justify-content:center; font-weight:600; font-size:13px; }
+  .offer-title { font-size:14px; margin-bottom:2px; }
+  .offer .note { margin-top:4px; }
+  @media (max-width:760px) { .lookup-form, .profile { grid-template-columns:1fr; } }
   footer { text-align:center; font-size:12px; color:var(--muted); padding:20px; }
   a { color:var(--red); }
 </style>
@@ -96,10 +120,19 @@
 
   <section id="recs">
     <div class="kpis" id="recKpis"></div>
+    <div class="card lookup">
+      <h3>Customer lookup</h3>
+      <p class="note">Type a customer ID or choose one from the list to see their profile and the three offers recommended for them.</p>
+      <form class="lookup-form" id="lookupForm" autocomplete="off">
+        <label class="field"><span>Customer ID</span>
+          <input id="lookup" inputmode="numeric" placeholder="e.g. 12347"></label>
+        <label class="field"><span>Or choose from list</span>
+          <select id="lookupSel"></select></label>
+        <button type="submit" class="btn" id="go">Show profile</button>
+      </form>
+      <div id="lookupOut"></div>
+    </div>
     <div class="grid">
-      <div class="card"><h3>Look up a customer</h3>
-        <input id="lookup" placeholder="Customer ID, e.g. 12347"> <button id="go">Show offers</button>
-        <div id="lookupOut"></div></div>
       <div class="card"><h3>Recommendation accuracy (hit rate@3, next six months)</h3><div id="pHit" class="plot"></div></div>
     </div>
     <div class="card" style="margin-top:16px"><h3>Segment-wise cross-selling and upselling strategy</h3><div id="tStrategy"></div></div>
@@ -228,12 +261,33 @@ function drawValue() {
     ["Predicted 6-month spend", "predicted_6m_spend", v => gbp(v)]]);
 }
 
-function offersHtml(c) {
-  let h = `<p><b>Customer ${c.CustomerID}</b> · ${c.segment} · ${c.value_tier} tier · ${c.country}<br>
-           Predicted six-month spend ${gbp(c.predicted_6m_spend)} · priority #${fmt(c.priority)}</p>`;
-  for (let i = 1; i <= 3; i++) if (c["offer_" + i]) h += `<div class="offer"><span class="pill ${c["offer_" + i + "_type"]}">${c["offer_" + i + "_type"]}</span>
-      <b>${c["offer_" + i]}</b><div class="note">${c["offer_" + i + "_reason"]}</div></div>`;
-  return h;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  ch => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"}[ch]));
+
+function profileHtml(c) {
+  const stat = (label, value) => `<div class="stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+  const head = `<div class="profile-head">
+      <h4>Customer ${esc(c.CustomerID)}</h4>
+      <div class="sub">${esc(c.country)} · ${esc(c.segment)}</div>
+      <div class="stats">
+        ${stat("Value tier", c.value_tier)}
+        ${stat("Priority rank", "#" + fmt(c.priority))}
+        ${stat("Predicted 6-month spend", gbp(c.predicted_6m_spend))}
+        ${stat("Historical CLV", gbp(c.historical_clv))}
+        ${stat("Recency (days since last order)", fmt(c.recency))}
+        ${stat("Orders", fmt(c.frequency))}
+        ${stat("Total spend", gbp(c.monetary))}
+      </div></div>`;
+  let offers = "";
+  for (let i = 1; i <= 3; i++) if (c["offer_" + i]) {
+    const type = c["offer_" + i + "_type"];
+    offers += `<div class="offer"><div class="offer-n">${i}</div><div>
+        <span class="pill ${esc(type)}">${esc(type)}</span>
+        <div class="offer-title"><b>${esc(c["offer_" + i])}</b></div>
+        <div class="note">${esc(c["offer_" + i + "_reason"])}</div></div></div>`;
+  }
+  const body = offers || `<p class="empty">No offers available for this customer.</p>`;
+  return `<div class="profile">${head}<div class="offers"><h4>Recommended offers</h4>${body}</div></div>`;
 }
 function drawRecs() {
   const r = D.recommender, cust = custF();
@@ -289,11 +343,21 @@ function drawAll() { drawSales(); drawSegments(); drawBasket(); drawValue(); dra
   fill("fSeg", segs); fill("fCountry", countries);
   document.getElementById("fSeg").onchange = e => { state.segment = e.target.value; drawAll(); };
   document.getElementById("fCountry").onchange = e => { state.country = e.target.value; drawAll(); };
-  const look = () => { const id = Number(document.getElementById("lookup").value.trim());
-    const c = D.customers.find(x => x.CustomerID === id);
-    document.getElementById("lookupOut").innerHTML = c ? offersHtml(c) : "<p class='note'>Customer not found.</p>"; };
-  document.getElementById("go").onclick = look;
-  document.getElementById("lookup").addEventListener("keydown", e => { if (e.key === "Enter") look(); });
+  const ids = [...D.customers].sort((a, b) => a.CustomerID - b.CustomerID).map(c => c.CustomerID);
+  document.getElementById("lookupSel").innerHTML = `<option value="">-- choose a customer --</option>` +
+    ids.map(id => `<option value="${id}">${id}</option>`).join("");
+  const lookIn = document.getElementById("lookup"), lookSel = document.getElementById("lookupSel"),
+        lookOut = document.getElementById("lookupOut");
+  const look = () => {
+    const raw = lookIn.value.trim();
+    if (!raw) { lookSel.value = ""; lookOut.innerHTML = `<p class="empty">Enter a customer ID or choose one from the list.</p>`; return; }
+    const c = /^\d+$/.test(raw) ? D.customers.find(x => x.CustomerID === Number(raw)) : null;
+    if (!c) { lookSel.value = ""; lookOut.innerHTML = `<p class="empty">No customer with ID ${esc(raw)}. Check the number and try again.</p>`; return; }
+    lookSel.value = String(c.CustomerID);
+    lookOut.innerHTML = profileHtml(c); };
+  lookSel.onchange = () => { if (!lookSel.value) return; lookIn.value = lookSel.value; look(); };
+  document.getElementById("lookupForm").onsubmit = e => { e.preventDefault(); look(); };
+  lookOut.innerHTML = `<p class="empty">Enter a customer ID or choose one from the list.</p>`;
   drawAll();
 })();
 </script>

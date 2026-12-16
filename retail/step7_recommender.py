@@ -1,4 +1,4 @@
-"""Step 7 - AI-based cross-selling and upselling engine (Objective 11).
+"""Step 7 - AI-based cross-selling and upselling engine (Objective 5).
 
 The engine blends two signals for every customer and product:
   * item-based collaborative filtering (Sarwar et al., 2001; Linden et al., 2003):
