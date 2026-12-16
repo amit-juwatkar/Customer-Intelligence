@@ -6,7 +6,6 @@ The project uses the UCI **Online Retail II** dataset (1,067,371 transactions of
 
 - **Live dashboard:** https://amit-juwatkar.github.io/Customer-Intelligence/
 - **Dataset:** https://archive.ics.uci.edu/dataset/502/online+retail+ii
-- **Project documents:** [Proposal](PROPOSAL.md) · [Objectives](OBJECTIVES.md) · [Expected outcomes](OUTCOMES.md)
 
 ## What the framework does
 
@@ -54,9 +53,6 @@ Customer-Intelligence/
 ├── config.py              settings and assumptions
 ├── run_all.py             runs all eight steps in order
 ├── requirements.txt       Python libraries
-├── PROPOSAL.md            project proposal
-├── OBJECTIVES.md          objectives of the study
-├── OUTCOMES.md            expected outcomes and deliverables
 ├── retail/
 │   ├── utils.py           file and chart helpers
 │   ├── step1_prepare.py   ... step8_dashboard.py
